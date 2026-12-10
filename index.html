@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install Calendar</title>
+<script src="monday-sdk.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --panel: #f6f7fb; --line: #d0d4e4; --text: #323338; --muted: #676879;
+    --today: #e6f0ff; --off: #f3f3f6; --accent: #0073ea; --danger: #d83a52;
+    --shadow: 0 6px 24px rgba(0,0,0,.18);
+  }
+  [data-theme="dark"], [data-theme="black"] {
+    --bg: #181b34; --panel: #22264a; --line: #3b4070; --text: #d5d8df; --muted: #9699a6;
+    --today: #253a6b; --off: #1d2040; --accent: #579bfc; --danger: #ff6b81;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 13px/1.3 Figtree, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { display: flex; flex-direction: column; user-select: none; }
+
+  /* toolbar */
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px;
+    border-bottom: 1px solid var(--line); background: var(--panel); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  button, select, input { font: inherit; color: var(--text); }
+  button { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.danger { color: var(--danger); }
+  select, input[type=text], input[type=date] { background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 5px 8px; }
+  .title { font-size: 16px; font-weight: 600; min-width: 190px; text-align: center; }
+  .spacer { flex: 1; }
+  .status { color: var(--muted); font-size: 12px; }
+  label.chk { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 6px 12px; border-bottom: 1px solid var(--line);
+    font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  /* calendar */
+  #cal { flex: 1; overflow: auto; padding: 0 12px 12px; }
+  .dow { display: grid; position: sticky; top: 0; z-index: 3; background: var(--bg);
+    border-bottom: 1px solid var(--line); }
+  .dow div { padding: 6px 6px; font-weight: 600; color: var(--muted); font-size: 12px; }
+  .week { position: relative; border-bottom: 1px solid var(--line); min-height: 96px; }
+  .cells { position: absolute; inset: 0; display: grid; }
+  .cell { border-right: 1px solid var(--line); cursor: copy; }
+  .cell:last-child { border-right: 0; }
+  .cell.other { background: var(--off); }
+  .cell.today { background: var(--today); }
+  .cell.sel { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+  .cell .num { padding: 4px 6px; font-size: 12px; color: var(--muted); }
+  .cell.today .num { color: var(--accent); font-weight: 700; }
+  .lanes { position: relative; display: grid; grid-auto-rows: 24px; row-gap: 3px;
+    padding: 24px 0 8px; pointer-events: none; }
+  .ev { pointer-events: auto; position: relative; margin: 0 3px; border-radius: 5px; padding: 0 8px;
+    display: flex; align-items: center; gap: 6px; color: #fff; font-size: 12px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; cursor: grab; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+  .ev.contL { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: 0; }
+  .ev.contR { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: 0; }
+  .ev .t { overflow: hidden; text-overflow: ellipsis; }
+  .ev .who { font-weight: 700; opacity: .95; }
+  .ev .h { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+  .ev .h.l { left: 0; } .ev .h.r { right: 0; }
+  .ev.dragging { opacity: .8; outline: 2px solid var(--text); cursor: grabbing; }
+  .ev.dark-text { color: #222; }
+
+  /* dialog */
+  #dlgWrap { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; z-index: 20;
+    align-items: flex-start; justify-content: center; padding-top: 6vh; }
+  #dlgWrap.open { display: flex; }
+  .dlg { background: var(--bg); color: var(--text); width: min(520px, 94vw); border-radius: 10px;
+    box-shadow: var(--shadow); padding: 16px 18px; user-select: text; }
+  .dlg h3 { margin: 0 0 12px; font-size: 16px; }
+  .row { margin-bottom: 12px; }
+  .row > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  .row input[type=text] { width: 100%; }
+  .dates { display: flex; gap: 10px; }
+  .dates > div { flex: 1; } .dates input { width: 100%; }
+  .acWrap { position: relative; }
+  .ac { position: absolute; left: 0; right: 0; top: 100%; z-index: 5; background: var(--bg);
+    border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); max-height: 240px;
+    overflow: auto; display: none; }
+  .ac.open { display: block; }
+  .ac div { padding: 6px 8px; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+  .ac div.hi, .ac div:hover { background: var(--panel); }
+  .ac i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+  .ac small { color: var(--muted); margin-left: auto; }
+  .picked { margin-top: 6px; font-size: 12px; display: flex; align-items: center; gap: 6px; }
+  .picked a { color: var(--accent); cursor: pointer; text-decoration: underline; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; padding: 2px 4px 2px 2px; font-size: 12px; }
+  .chip b { background: var(--accent); color: #fff; border-radius: 50%; width: 22px; height: 22px;
+    display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
+  .chip span.x { cursor: pointer; padding: 0 4px; color: var(--muted); }
+  .actions { display: flex; gap: 8px; margin-top: 16px; }
+  .err { color: var(--danger); font-size: 12px; min-height: 16px; }
+
+  .placeholder { margin: 40px auto; max-width: 460px; text-align: center; color: var(--muted); }
+
+  @media print {
+    .bar, #dlgWrap { display: none !important; }
+    #cal { overflow: visible; padding: 0; }
+    .ev { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none; }
+    .cell.today { background: none; }
+    .printTitle { display: block !important; font-size: 15px; font-weight: 600; padding: 4px 0; }
+    .week { break-inside: avoid; }
+    @page { size: landscape; margin: 8mm; }
+  }
+  .printTitle { display: none; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <div class="seg" id="modeSeg">
+      <button data-mode="production" class="on">Production</button>
+      <button data-mode="install" title="Install board 264261010: coming next">Install</button>
+    </div>
+    <button id="prev" title="Previous">◀</button>
+    <button id="todayBtn">Today</button>
+    <button id="next" title="Next">▶</button>
+    <div class="title" id="title"></div>
+    <select id="span">
+      <option value="2">2 weeks</option>
+      <option value="4">4 weeks</option>
+      <option value="6" selected>6 weeks</option>
+    </select>
+    <label class="chk"><input type="checkbox" id="weekends"> Weekends</label>
+    <input type="text" id="filter" placeholder="Filter job / installer…" style="width:170px">
+    <div class="spacer"></div>
+    <span class="status" id="status">Loading…</span>
+    <button id="refresh" title="Reload from monday">⟳</button>
+    <button id="printBtn">Print</button>
+    <button class="primary" id="addBtn">+ Add install</button>
+  </div>
+  <div class="legend" id="legend"></div>
+  <div class="printTitle" id="printTitle"></div>
+  <div id="cal"></div>
+
+  <div id="dlgWrap">
+    <div class="dlg" role="dialog" aria-modal="true">
+      <h3 id="dlgTitle">Add install</h3>
+      <div class="row acWrap">
+        <label>Job (type the job number)</label>
+        <input type="text" id="jobInput" placeholder="e.g. 24-1234" autocomplete="off">
+        <div class="ac" id="jobAc"></div>
+        <div class="picked" id="jobPicked"></div>
+      </div>
+      <div class="row dates">
+        <div><label>Start</label><input type="date" id="startInput"></div>
+        <div><label>End</label><input type="date" id="endInput"></div>
+      </div>
+      <div class="row acWrap">
+        <label>Installers</label>
+        <div class="chips" id="chips"></div>
+        <input type="text" id="userInput" placeholder="Type a name…" autocomplete="off">
+        <div class="ac" id="userAc"></div>
+      </div>
+      <div class="row">
+        <label>Notes (optional)</label>
+        <input type="text" id="notesInput" maxlength="200">
+      </div>
+      <div class="err" id="dlgErr"></div>
+      <div class="actions">
+        <button class="danger" id="delBtn">Delete</button>
+        <div class="spacer"></div>
+        <button id="cancelBtn">Cancel</button>
+        <button class="primary" id="saveBtn">Save</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================================================================
+   ASI Install Calendar — Production view
+   Board view app for ASI Production WIP (monday.com).
+   Install entries are kept in the app's own monday storage (account-wide),
+   so this view never writes to the WIP board.
+   ========================================================================= */
+const CONFIG = {
+  productionBoardId: 9204266183,   // used when the view's own board can't be read
+  installBoardId: 264261010,       // for the Install mode (not built yet)
+  regionColumnId: "status_14",
+  storagePrefix: "asi-cal-prod-v1",
+  pollSeconds: 60
+};
+
+/* ---------------- date helpers (local, YYYY-MM-DD strings) ---------------- */
+const pad = n => String(n).padStart(2, "0");
+const toKey = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = k => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d, 12); };
+const addDays = (k, n) => { const d = fromKey(k); d.setDate(d.getDate() + n); return toKey(d); };
+const diffDays = (a, b) => Math.round((fromKey(b) - fromKey(a)) / 86400000);
+const monthOf = k => k.slice(0, 7);
+const addMonths = (ym, n) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + n, 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
+const mondayOf = k => { const d = fromKey(k); const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() - wd); return toKey(d); };
+const todayKey = () => toKey(new Date());
+const fmtShort = k => fromKey(k).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function initials(name) {
+  const parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+function textOn(hex) {
+  const h = (hex || "#888").replace("#", "");
+  const r = parseInt(h.slice(0, 2), 16), g = parseInt(h.slice(2, 4), 16), b = parseInt(h.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) > 170 ? "dark-text" : "";
+}
+
+/* ---------------- state ---------------- */
+const S = {
+  mode: "production",
+  anchor: mondayOf(todayKey()),
+  weeks: 6,
+  weekends: false,
+  filter: "",
+  boardId: CONFIG.productionBoardId,
+  items: new Map(),     // itemId -> {id, name, region, color}
+  users: new Map(),     // userId -> {id, name, ini}
+  entries: [],          // {id, itemId, jobName, start, end, installers:[ids], notes, bucket}
+  loadedMonths: new Set()
+};
+
+/* ---------------- backend: monday or local mock ---------------- */
+const inMonday = window.parent !== window && typeof window.mondaySdk === "function";
+const monday = inMonday ? window.mondaySdk() : null;
+
+const Backend = inMonday ? {
+  async api(query, variables) {
+    const res = await monday.api(query, { variables });
+    if (res.errors && res.errors.length) throw new Error(res.errors[0].message);
+    return res.data;
+  },
+  async getBucket(key) {
+    const res = await monday.storage.getItem(key);
+    const d = res && res.data ? res.data : {};
+    let list = [];
+    if (d.value) { try { list = JSON.parse(d.value) || []; } catch (e) { list = []; } }
+    return { list, version: d.version || null };
+  },
+  async setBucket(key, list, version) {
+    const opts = version ? { previous_version: version } : undefined;
+    const res = await monday.storage.setItem(key, JSON.stringify(list), opts);
+    const d = res && res.data ? res.data : {};
+    return d.success !== false;
+  },
+  openItem(itemId) { monday.execute("openItemCard", { itemId: Number(itemId), kind: "columns" }); },
+  notice(msg, type) { monday.execute("notice", { message: msg, type: type || "success", timeout: 4000 }); }
+} : {
+  /* Mock mode: open index.html directly in a browser to try the UI. */
+  async api() { return null; },
+  async getBucket(key) {
+    const raw = localStorage.getItem(key);
+    const v = raw ? JSON.parse(raw) : { list: [], version: 0 };
+    return v;
+  },
+  async setBucket(key, list, version) {
+    const raw = localStorage.getItem(key);
+    const cur = raw ? JSON.parse(raw) : { list: [], version: 0 };
+    if (version !== null && version !== undefined && cur.version !== version) return false;
+    localStorage.setItem(key, JSON.stringify({ list, version: cur.version + 1 }));
+    return true;
+  },
+  openItem(itemId) { setStatus(`(mock) would open item ${itemId}`); },
+  notice(msg) { setStatus(msg); }
+};
+
+const bucketKey = ym => `${CONFIG.storagePrefix}-${S.boardId}-${ym}`;
+
+/* Read-modify-write one month bucket, retrying if someone else saved first. */
+async function mutateBucket(ym, fn) {
+  const key = bucketKey(ym);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const { list, version } = await Backend.getBucket(key);
+    const next = fn(list.slice());
+    if (await Backend.setBucket(key, next, version)) return next;
+    await new Promise(r => setTimeout(r, 150 + Math.random() * 300));
+  }
+  throw new Error("Couldn't save. Someone else is editing; try again.");
+}
+
+async function persistEntry(entry, prevBucket) {
+  const newBucket = monthOf(entry.start);
+  const clean = { id: entry.id, itemId: entry.itemId, jobName: entry.jobName, start: entry.start,
+    end: entry.end, installers: entry.installers, notes: entry.notes || "", updated: Date.now() };
+  if (prevBucket && prevBucket !== newBucket) {
+    await mutateBucket(prevBucket, list => list.filter(e => e.id !== entry.id));
+  }
+  await mutateBucket(newBucket, list => {
+    const i = list.findIndex(e => e.id === entry.id);
+    if (i >= 0) list[i] = clean; else list.push(clean);
+    return list;
+  });
+  entry.bucket = newBucket;
+}
+
+async function deleteEntry(entry) {
+  await mutateBucket(entry.bucket || monthOf(entry.start), list => list.filter(e => e.id !== entry.id));
+}
+
+/* ---------------- loading ---------------- */
+function visibleMonths() {
+  // Load from 3 months before the view (catches long installs that started earlier) to the view's end.
+  const first = monthOf(S.anchor), last = monthOf(addDays(S.anchor, S.weeks * 7 - 1));
+  const out = [];
+  for (let m = addMonths(first, -3); m <= last; m = addMonths(m, 1)) out.push(m);
+  return out;
+}
+
+async function loadEntries(force) {
+  const months = visibleMonths().filter(m => force || !S.loadedMonths.has(m));
+  if (!months.length) return;
+  const results = await Promise.all(months.map(m => Backend.getBucket(bucketKey(m)).then(r => [m, r.list])));
+  for (const [m, list] of results) {
+    S.entries = S.entries.filter(e => e.bucket !== m);
+    for (const e of list) S.entries.push({ ...e, bucket: m });
+    S.loadedMonths.add(m);
+  }
+}
+
+async function loadItems() {
+  if (!inMonday) return loadMockItems();
+  const fields = `id name column_values(ids: ["${CONFIG.regionColumnId}"]) { ... on StatusValue { index label label_style { color } } }`;
+  let data = await Backend.api(`query($b:[ID!]){ boards(ids:$b){ items_page(limit:500){ cursor items{ ${fields} } } } }`, { b: [String(S.boardId)] });
+  let page = data.boards[0].items_page;
+  const take = items => items.forEach(it => {
+    const cv = it.column_values && it.column_values[0];
+    S.items.set(String(it.id), { id: String(it.id), name: it.name,
+      region: cv && cv.label ? cv.label : "", color: cv && cv.label_style ? cv.label_style.color : "#9aa0b4" });
+  });
+  take(page.items);
+  while (page.cursor) {
+    data = await Backend.api(`query($c:String!){ next_items_page(limit:500, cursor:$c){ cursor items{ ${fields} } } }`, { c: page.cursor });
+    page = data.next_items_page;
+    take(page.items);
+  }
+}
+
+async function loadUsers() {
+  if (!inMonday) return;
+  const data = await Backend.api(`query{ users(kind: non_guests, limit: 500){ id name enabled } }`);
+  for (const u of data.users) if (u.enabled !== false) S.users.set(String(u.id), { id: String(u.id), name: u.name, ini: initials(u.name) });
+}
+
+function loadMockItems() {
+  const regions = [["Houma", "#fdab3d"], ["Lafayette", "#00c875"], ["Baton Rouge", "#df2f4a"], ["NOLA", "#007eb5"],
+    ["North & West LA", "#9d50dd"], ["Northshore", "#037f4c"], ["Texas", "#579bfc"], ["Mississippi", "#7e3b8a"]];
+  const clients = ["Ochsner Health", "LSU Ag Center", "Lafayette General", "Our Lady of the Lake", "Tulane Medical",
+    "Cypress Bank", "St. Tammany Parish", "Acadiana Mall", "Bayou Credit Union", "Gulf Coast Clinic"];
+  for (let i = 0; i < 40; i++) {
+    const [region, color] = regions[i % regions.length];
+    const id = String(1000 + i);
+    S.items.set(id, { id, name: `26-${4100 + i * 7} ${clients[i % clients.length]}`, region, color });
+  }
+  ["Troy Martin", "Patrick Moore", "Peter Clark", "David Allen", "Erasmo Perez", "Sean Hall"].forEach((n, i) =>
+    S.users.set(String(i + 1), { id: String(i + 1), name: n, ini: initials(n) }));
+}
+
+/* ---------------- rendering ---------------- */
+const $ = id => document.getElementById(id);
+function setStatus(t) { $("status").textContent = t; }
+
+function visibleDays(weekStart) {
+  const n = S.weekends ? 7 : 5;
+  return Array.from({ length: n }, (_, i) => addDays(weekStart, i));
+}
+
+function entryMatches(e) {
+  if (!S.filter) return true;
+  const q = S.filter.toLowerCase();
+  const item = S.items.get(String(e.itemId));
+  const name = (item ? item.name : e.jobName || "").toLowerCase();
+  const who = e.installers.map(id => (S.users.get(String(id)) || {}).name || "").join(" ").toLowerCase();
+  return name.includes(q) || who.includes(q) || (e.notes || "").toLowerCase().includes(q);
+}
+
+function render() {
+  if (S.mode === "install") {
+    $("cal").innerHTML = `<div class="placeholder"><h3>Install board</h3>
+      <p>The install calendar for board ${CONFIG.installBoardId} comes after the production calendar is working.</p></div>`;
+    $("legend").innerHTML = "";
+    return;
+  }
+  const end = addDays(S.anchor, S.weeks * 7 - 1);
+  const a = fromKey(S.anchor), b = fromKey(end);
+  const title = a.getMonth() === b.getMonth()
+    ? a.toLocaleDateString(undefined, { month: "long", year: "numeric" })
+    : `${fmtShort(S.anchor)} – ${b.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
+  $("title").textContent = title;
+  $("printTitle").textContent = `ASI Production Install Calendar · ${title}`;
+
+  const cols = S.weekends ? 7 : 5;
+  const tmpl = `repeat(${cols}, minmax(0, 1fr))`;
+  const today = todayKey();
+  const midMonth = monthOf(addDays(S.anchor, Math.floor(S.weeks * 7 / 2)));
+  let html = `<div class="dow" style="grid-template-columns:${tmpl}">${DOW.slice(0, cols).map(d => `<div>${d}</div>`).join("")}</div>`;
+
+  const shown = S.entries.filter(entryMatches);
+  for (let w = 0; w < S.weeks; w++) {
+    const ws = addDays(S.anchor, w * 7);
+    const days = visibleDays(ws);
+    const first = days[0], last = days[days.length - 1];
+    const cells = days.map(k => {
+      const d = fromKey(k);
+      const cls = ["cell", monthOf(k) !== midMonth && S.weeks > 2 ? "other" : "", k === today ? "today" : ""].join(" ");
+      const label = d.getDate() === 1 || k === first ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : d.getDate();
+      return `<div class="${cls}" data-date="${k}"><div class="num">${label}</div></div>`;
+    }).join("");
+
+    // bars in this week, clipped to visible columns
+    const segs = [];
+    for (const e of shown) {
+      if (e.end < first || e.start > last) continue;
+      const vis = days.filter(k => k >= e.start && k <= e.end);
+      if (!vis.length) continue;
+      segs.push({ e, c0: days.indexOf(vis[0]), c1: days.indexOf(vis[vis.length - 1]),
+        contL: e.start < vis[0], contR: e.end > vis[vis.length - 1] });
+    }
+    segs.sort((x, y) => x.c0 - y.c0 || (y.c1 - y.c0) - (x.c1 - x.c0) || (x.e.start < y.e.start ? -1 : 1));
+    const laneEnds = [];
+    for (const s of segs) {
+      let lane = laneEnds.findIndex(endCol => endCol < s.c0);
+      if (lane < 0) { lane = laneEnds.length; laneEnds.push(-1); }
+      laneEnds[lane] = s.c1; s.lane = lane;
+    }
+    const bars = segs.map(s => {
+      const item = S.items.get(String(s.e.itemId));
+      const color = item ? item.color : "#9aa0b4";
+      const name = item ? item.name : (s.e.jobName || "Job not on board") ;
+      const who = s.e.installers.map(id => (S.users.get(String(id)) || { ini: "?" }).ini).join(", ");
+      const tip = `${name}\n${item && item.region ? item.region + "\n" : ""}${fmtShort(s.e.start)}${s.e.end !== s.e.start ? " – " + fmtShort(s.e.end) : ""}` +
+        `${who ? "\nInstallers: " + s.e.installers.map(id => (S.users.get(String(id)) || {}).name || "?").join(", ") : ""}` +
+        `${s.e.notes ? "\n" + s.e.notes : ""}`;
+      return `<div class="ev ${textOn(color)} ${s.contL ? "contL" : ""} ${s.contR ? "contR" : ""}" data-id="${s.e.id}"
+        style="grid-column:${s.c0 + 1} / ${s.c1 + 2}; grid-row:${s.lane + 1}; background:${color}" title="${esc(tip)}">
+        ${s.contL ? "" : '<span class="h l" data-h="l"></span>'}
+        <span class="t">${esc(name)}</span>${who ? `<span class="who">· ${esc(who)}</span>` : ""}
+        ${s.contR ? "" : '<span class="h r" data-h="r"></span>'}
+      </div>`;
+    }).join("");
+    const minH = 32 + Math.max(laneEnds.length, 2) * 27;
+    html += `<div class="week" style="min-height:${minH}px">
+      <div class="cells" style="grid-template-columns:${tmpl}">${cells}</div>
+      <div class="lanes" style="grid-template-columns:${tmpl}">${bars}</div></div>`;
+  }
+  $("cal").innerHTML = html;
+  renderLegend();
+}
+
+function renderLegend() {
+  const seen = new Map();
+  for (const e of S.entries) {
+    const it = S.items.get(String(e.itemId));
+    if (it && it.region) seen.set(it.region, it.color);
+  }
+  $("legend").innerHTML = [...seen.entries()].sort().map(([r, c]) => `<span><i style="background:${c}"></i>${esc(r)}</span>`).join("")
+    || `<span>Click a day, or drag across days, to add an install. Colors come from the Region column.</span>`;
+}
+
+/* ---------------- pointer interactions ---------------- */
+function dateAt(x, y) {
+  for (const el of document.elementsFromPoint(x, y)) {
+    const c = el.closest && el.closest(".cell");
+    if (c) return c.dataset.date;
+  }
+  return null;
+}
+
+let drag = null;   // {type:'create'|'move'|'l'|'r', ...}
+
+$("cal").addEventListener("mousedown", ev => {
+  if (ev.button !== 0) return;
+  const bar = ev.target.closest(".ev");
+  if (bar) {
+    const e = S.entries.find(x => x.id === bar.dataset.id);
+    if (!e) return;
+    const h = ev.target.dataset.h;
+    drag = { type: h || "move", e, orig: { start: e.start, end: e.end, bucket: e.bucket },
+      grab: dateAt(ev.clientX, ev.clientY), moved: false, x: ev.clientX, y: ev.clientY };
+    ev.preventDefault();
+    return;
+  }
+  const d = dateAt(ev.clientX, ev.clientY);
+  if (d) { drag = { type: "create", a: d, b: d }; markSel(); ev.preventDefault(); }
+});
+
+window.addEventListener("mousemove", ev => {
+  if (!drag) return;
+  const d = dateAt(ev.clientX, ev.clientY);
+  if (drag.type === "create") { if (d && d !== drag.b) { drag.b = d; markSel(); } return; }
+  if (!drag.moved && Math.abs(ev.clientX - drag.x) + Math.abs(ev.clientY - drag.y) < 5) return;
+  drag.moved = true;
+  if (!d) return;
+  const e = drag.e, o = drag.orig;
+  if (drag.type === "move" && drag.grab) {
+    const delta = diffDays(drag.grab, d);
+    e.start = addDays(o.start, delta); e.end = addDays(o.end, delta);
+  } else if (drag.type === "l") {
+    e.start = d <= o.end ? d : o.end;
+  } else if (drag.type === "r") {
+    e.end = d >= o.start ? d : o.start;
+  }
+  render();
+  const el = document.querySelector(`.ev[data-id="${e.id}"]`);
+  if (el) el.classList.add("dragging");
+});
+
+window.addEventListener("mouseup", async () => {
+  if (!drag) return;
+  const dr = drag; drag = null;
+  if (dr.type === "create") {
+    const [s, e] = dr.a <= dr.b ? [dr.a, dr.b] : [dr.b, dr.a];
+    clearSel();
+    openDialog(null, s, e);
+    return;
+  }
+  if (!dr.moved) { openDialog(dr.e); return; }
+  const e = dr.e, o = dr.orig;
+  if (e.start === o.start && e.end === o.end) { render(); return; }
+  try {
+    setStatus("Saving…");
+    await persistEntry(e, o.bucket);
+    setStatus(`Saved ${timeNow()}`);
+  } catch (err) {
+    e.start = o.start; e.end = o.end;
+    Backend.notice(err.message, "error"); setStatus("Save failed");
+  }
+  render();
+});
+
+function markSel() {
+  const [s, e] = drag.a <= drag.b ? [drag.a, drag.b] : [drag.b, drag.a];
+  document.querySelectorAll(".cell").forEach(c => c.classList.toggle("sel", c.dataset.date >= s && c.dataset.date <= e));
+}
+function clearSel() { document.querySelectorAll(".cell.sel").forEach(c => c.classList.remove("sel")); }
+const timeNow = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+
+/* ---------------- dialog ---------------- */
+const D = { entry: null, itemId: null, installers: [] };
+
+function openDialog(entry, start, end) {
+  D.entry = entry;
+  D.itemId = entry ? String(entry.itemId) : null;
+  D.installers = entry ? entry.installers.map(String) : [];
+  $("dlgTitle").textContent = entry ? "Edit install" : "Add install";
+  const item = D.itemId ? S.items.get(D.itemId) : null;
+  $("jobInput").value = item ? item.name : (entry ? entry.jobName || "" : "");
+  $("startInput").value = entry ? entry.start : start || todayKey();
+  $("endInput").value = entry ? entry.end : end || start || todayKey();
+  $("notesInput").value = entry ? entry.notes || "" : "";
+  $("delBtn").style.visibility = entry ? "visible" : "hidden";
+  $("dlgErr").textContent = "";
+  renderPicked(); renderChips();
+  $("dlgWrap").classList.add("open");
+  setTimeout(() => (entry ? $("userInput") : $("jobInput")).focus(), 30);
+}
+function closeDialog() { $("dlgWrap").classList.remove("open"); closeAc("jobAc"); closeAc("userAc"); }
+
+function renderPicked() {
+  const item = D.itemId ? S.items.get(D.itemId) : null;
+  $("jobPicked").innerHTML = item
+    ? `<i style="width:10px;height:10px;border-radius:2px;background:${item.color}"></i>${esc(item.region || "No region")} · <a id="openJob">Open job</a>`
+    : (D.itemId ? `Job is no longer on this board.` : "");
+  const a = $("openJob"); if (a) a.onclick = () => Backend.openItem(D.itemId);
+}
+function renderChips() {
+  $("chips").innerHTML = D.installers.map(id => {
+    const u = S.users.get(id) || { name: "Unknown user", ini: "?" };
+    return `<span class="chip"><b>${esc(u.ini)}</b>${esc(u.name)}<span class="x" data-id="${id}">✕</span></span>`;
+  }).join("");
+}
+$("chips").addEventListener("click", ev => {
+  const x = ev.target.closest(".x"); if (!x) return;
+  D.installers = D.installers.filter(id => id !== x.dataset.id); renderChips();
+});
+
+/* autocomplete helper */
+const AC = { jobAc: { list: [], hi: 0 }, userAc: { list: [], hi: 0 } };
+function openAc(id, rows, onPick) {
+  const box = $(id); AC[id] = { list: rows, hi: 0, onPick };
+  if (!rows.length) { box.innerHTML = `<div style="cursor:default;color:var(--muted)">No matches</div>`; box.classList.add("open"); return; }
+  box.innerHTML = rows.map((r, i) => `<div data-i="${i}" class="${i === 0 ? "hi" : ""}">${r.html}</div>`).join("");
+  box.classList.add("open");
+}
+function closeAc(id) { $(id).classList.remove("open"); }
+function acKeys(id, ev) {
+  const st = AC[id]; const box = $(id);
+  if (!box.classList.contains("open") || !st.list.length) return false;
+  if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+    st.hi = (st.hi + (ev.key === "ArrowDown" ? 1 : -1) + st.list.length) % st.list.length;
+    box.querySelectorAll("[data-i]").forEach((el, i) => el.classList.toggle("hi", i === st.hi));
+    box.querySelector(".hi")?.scrollIntoView({ block: "nearest" });
+    ev.preventDefault(); return true;
+  }
+  if (ev.key === "Enter" || ev.key === "Tab") { st.onPick(st.list[st.hi]); ev.preventDefault(); return true; }
+  if (ev.key === "Escape") { closeAc(id); ev.stopPropagation(); return true; }
+  return false;
+}
+for (const id of ["jobAc", "userAc"]) {
+  $(id).addEventListener("mousedown", ev => {
+    const row = ev.target.closest("[data-i]"); if (!row) return;
+    ev.preventDefault(); AC[id].onPick(AC[id].list[Number(row.dataset.i)]);
+  });
+}
+
+function searchJobs(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  const words = q.split(/\s+/);
+  const out = [];
+  for (const it of S.items.values()) {
+    const n = it.name.toLowerCase();
+    if (words.every(w => n.includes(w))) out.push({ it, score: n.startsWith(q) ? 0 : 1 });
+  }
+  out.sort((a, b) => a.score - b.score || a.it.name.localeCompare(b.it.name));
+  return out.slice(0, 30).map(({ it }) => ({ id: it.id,
+    html: `<i style="background:${it.color}"></i><span>${esc(it.name)}</span><small>${esc(it.region)}</small>` }));
+}
+function pickJob(row) {
+  D.itemId = row.id; $("jobInput").value = S.items.get(row.id).name;
+  closeAc("jobAc"); renderPicked(); $("userInput").focus();
+}
+$("jobInput").addEventListener("input", () => { D.itemId = null; renderPicked(); const q = $("jobInput").value; q.trim() ? openAc("jobAc", searchJobs(q), pickJob) : closeAc("jobAc"); });
+$("jobInput").addEventListener("keydown", ev => acKeys("jobAc", ev));
+$("jobInput").addEventListener("blur", () => setTimeout(() => closeAc("jobAc"), 120));
+
+function searchUsers(q) {
+  q = q.trim().toLowerCase();
+  return [...S.users.values()]
+    .filter(u => !D.installers.includes(u.id) && (!q || u.name.toLowerCase().includes(q) || u.ini.toLowerCase() === q))
+    .sort((a, b) => a.name.localeCompare(b.name)).slice(0, 30)
+    .map(u => ({ id: u.id, html: `<b class="chip" style="padding:0;border:0"><b>${esc(u.ini)}</b></b><span>${esc(u.name)}</span>` }));
+}
+function pickUser(row) {
+  if (!D.installers.includes(row.id)) D.installers.push(row.id);
+  $("userInput").value = ""; renderChips(); closeAc("userAc");
+}
+$("userInput").addEventListener("input", () => openAc("userAc", searchUsers($("userInput").value), pickUser));
+$("userInput").addEventListener("click", () => openAc("userAc", searchUsers($("userInput").value), pickUser));
+$("userInput").addEventListener("keydown", ev => {
+  if (ev.key === "Backspace" && !$("userInput").value && D.installers.length) { D.installers.pop(); renderChips(); return; }
+  acKeys("userAc", ev);
+});
+$("userInput").addEventListener("blur", () => setTimeout(() => closeAc("userAc"), 120));
+
+$("startInput").addEventListener("change", () => { if ($("endInput").value < $("startInput").value) $("endInput").value = $("startInput").value; });
+
+$("saveBtn").addEventListener("click", async () => {
+  const start = $("startInput").value, end = $("endInput").value;
+  if (!D.itemId) { $("dlgErr").textContent = "Pick a job from the list."; $("jobInput").focus(); return; }
+  if (!start || !end) { $("dlgErr").textContent = "Set the start and end dates."; return; }
+  if (end < start) { $("dlgErr").textContent = "End is before start."; return; }
+  const item = S.items.get(D.itemId);
+  const isNew = !D.entry;
+  const e = D.entry || { id: uid(), bucket: null };
+  const prevBucket = e.bucket;
+  const backup = { ...e, installers: [...(e.installers || [])] };
+  Object.assign(e, { itemId: D.itemId, jobName: item ? item.name : e.jobName, start, end,
+    installers: D.installers.slice(), notes: $("notesInput").value.trim() });
+  $("saveBtn").disabled = true;
+  try {
+    setStatus("Saving…");
+    await persistEntry(e, prevBucket);
+    if (isNew) S.entries.push(e);
+    setStatus(`Saved ${timeNow()}`);
+    closeDialog();
+  } catch (err) {
+    if (!isNew) Object.assign(e, backup);
+    $("dlgErr").textContent = err.message; setStatus("Save failed");
+  } finally { $("saveBtn").disabled = false; render(); }
+});
+
+$("delBtn").addEventListener("click", async () => {
+  const e = D.entry; if (!e) return;
+  const item = S.items.get(String(e.itemId));
+  if (!confirmInline()) return;
+  try {
+    setStatus("Deleting…");
+    await deleteEntry(e);
+    S.entries = S.entries.filter(x => x.id !== e.id);
+    setStatus(`Deleted ${timeNow()}`); closeDialog(); render();
+  } catch (err) { $("dlgErr").textContent = err.message; }
+});
+/* Two-click delete instead of a browser confirm() popup (blocked inside monday iframes). */
+let delArmed = 0;
+function confirmInline() {
+  if (Date.now() - delArmed < 4000) { delArmed = 0; $("delBtn").textContent = "Delete"; return true; }
+  delArmed = Date.now(); $("delBtn").textContent = "Click again to delete";
+  setTimeout(() => { $("delBtn").textContent = "Delete"; }, 4000);
+  return false;
+}
+$("cancelBtn").addEventListener("click", closeDialog);
+$("dlgWrap").addEventListener("mousedown", ev => { if (ev.target === $("dlgWrap")) closeDialog(); });
+document.addEventListener("keydown", ev => {
+  if (ev.key === "Escape" && $("dlgWrap").classList.contains("open")) closeDialog();
+  if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey) && $("dlgWrap").classList.contains("open")) $("saveBtn").click();
+});
+
+/* ---------------- toolbar ---------------- */
+async function go(deltaWeeks) {
+  S.anchor = deltaWeeks === null ? mondayOf(todayKey()) : addDays(S.anchor, deltaWeeks * 7);
+  render(); await loadEntries(false); render();
+}
+$("prev").onclick = () => go(-Math.max(1, Math.floor(S.weeks / 2)));
+$("next").onclick = () => go(Math.max(1, Math.floor(S.weeks / 2)));
+$("todayBtn").onclick = () => go(null);
+$("span").onchange = async () => { S.weeks = Number($("span").value); render(); await loadEntries(false); render(); };
+$("weekends").onchange = () => { S.weekends = $("weekends").checked; render(); };
+$("filter").oninput = () => { S.filter = $("filter").value.trim(); render(); };
+$("printBtn").onclick = () => window.print();
+$("addBtn").onclick = () => openDialog(null, todayKey(), todayKey());
+$("refresh").onclick = () => refresh(true);
+$("modeSeg").addEventListener("click", ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  S.mode = b.dataset.mode;
+  document.querySelectorAll("#modeSeg button").forEach(x => x.classList.toggle("on", x === b));
+  ["prev", "next", "todayBtn", "span", "weekends", "filter", "addBtn", "printBtn"].forEach(id => $(id).disabled = S.mode !== "production");
+  render();
+});
+
+async function refresh(withItems) {
+  try {
+    setStatus("Refreshing…");
+    if (withItems) { S.items.clear(); await loadItems(); }
+    await loadEntries(true);
+    if (!drag && !$("dlgWrap").classList.contains("open")) render();
+    setStatus(`Updated ${timeNow()}`);
+  } catch (err) { setStatus("Refresh failed: " + err.message); }
+}
+
+/* ---------------- start ---------------- */
+async function start() {
+  try {
+    if (inMonday) {
+      monday.listen("context", res => {
+        const c = res.data || {};
+        if (c.theme) document.documentElement.dataset.theme = c.theme;
+      });
+      const ctx = await monday.get("context");
+      if (ctx && ctx.data) {
+        if (ctx.data.boardId) S.boardId = Number(ctx.data.boardId);
+        else if (ctx.data.boardIds && ctx.data.boardIds.length) S.boardId = Number(ctx.data.boardIds[0]);
+        if (ctx.data.theme) document.documentElement.dataset.theme = ctx.data.theme;
+      }
+    } else {
+      setStatus("Mock mode (not inside monday)");
+    }
+    render();
+    await Promise.all([loadItems(), loadUsers()]);
+    await loadEntries(true);
+    render();
+    setStatus(inMonday ? `Updated ${timeNow()}` : "Mock mode: data saved in this browser only");
+    setInterval(() => { if (!document.hidden) refresh(false); }, CONFIG.pollSeconds * 1000);
+  } catch (err) {
+    console.error(err);
+    setStatus("Load failed: " + err.message);
+  }
+}
+start();
+</script>
+</body>
+</html>
