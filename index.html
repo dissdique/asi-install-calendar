@@ -328,7 +328,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b19";
+const BUILD = "b20";
 let CAN_EDIT = false;
 function setEditor(userId) {
   CAN_EDIT = MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId));
@@ -385,7 +385,8 @@ const CONFIG = {
     "Rob Craig":      { monday: "25055756", email: "rob.craig@asisignage.com" },
     "Joe Cabibi":     { monday: "98295836", email: "joe.cabibi@asisignage.com" },
     "Kevin Leaumont": { monday: "24964197", email: "kevin.leaumont@asisignage.com" },
-    "Jaime Vicknair": { monday: "25066431", email: "jaime.vicknair@asisignage.com" }
+    "Jaime Vicknair": { monday: "25066431", email: "jaime.vicknair@asisignage.com" },
+    "Kristen Moore":  { monday: "25127558", email: "" }      // listed in monday as "Kristen L. Moore"; work email to confirm
   },
   storagePrefix: "asi-cal-prod-v1",
   pollSeconds: 180,          // re-read the installs board every 3 min (and when the tab comes back into view)
