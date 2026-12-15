@@ -337,7 +337,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b22";
+const BUILD = "b23";
 let CAN_EDIT = false;
 function setEditor(userId) {
   CAN_EDIT = MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId));
@@ -678,7 +678,8 @@ function cleanEntry(e) {
 
 /* save one install (create or update) */
 async function persistEntry(entry) {
-  if (MODE !== "mock" && OL.enabled) await olPushSave(entry);          // Outlook first: the region calendar is the record
+  if (MODE !== "mock" && OL.enabled && olConnected()) await olPushSave(entry);
+  else if (MODE !== "mock" && OL.enabled && CAN_EDIT) toast("Saved to the board only — click Connect Outlook so changes reach the region calendars.");          // Outlook first: the region calendar is the record
   if (isTempId(entry.id)) {
     const [id] = await Backend.storeCreate([entry]);
     entry.id = id;
@@ -687,7 +688,7 @@ async function persistEntry(entry) {
   }
 }
 async function deleteEntry(entry) {
-  if (MODE !== "mock" && OL.enabled) await olPushDelete(entry);
+  if (MODE !== "mock" && OL.enabled && olConnected()) await olPushDelete(entry);
   if (!isTempId(entry.id)) await Backend.storeDelete([entry.id]);
 }
 
@@ -1859,7 +1860,7 @@ $("legacyBtn").onclick = async () => {
    Viewers just read the board.
    ========================================================================= */
 const OL = {
-  enabled: false,   // turn on once ASI's admin approves the app (Entra → API permissions → Grant admin consent)
+  enabled: true,    // turn on once ASI's admin approves the app (Entra → API permissions → Grant admin consent)
   clientId: "bf71743a-7a56-40da-89e6-de138efb113d",
   tenantId: "4589ed4f-454f-4f14-82f8-caaabf0e303f",
   scopes: ["Calendars.ReadWrite.Shared", "User.Read"],

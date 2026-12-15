@@ -1,5 +1,5 @@
 /* ASI Install Calendar — app shell cache. Data always comes live from monday; only the app files are cached. */
-const CACHE = "asi-cal-shell-v22";
+const CACHE = "asi-cal-shell-v23";
 const SHELL = ["./", "./index.html", "./pdf.min.js", "./pdf.worker.min.js", "./msal-browser.min.js", "./icon-192.png", "./manifest.webmanifest"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
