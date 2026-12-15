@@ -337,7 +337,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b24";
+const BUILD = "b25";
 let CAN_EDIT = false;
 function setEditor(userId) {
   CAN_EDIT = MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId));
@@ -2149,8 +2149,14 @@ async function start() {
       setStatus("Mock mode (not inside monday)");
     }
     document.body.classList.add("readonly");
-    try { const me = await withTimeout(Backend.api(`query{ me { id } }`), 20000, "Checking who you are"); setEditor(me.me.id); }
-    catch (e) { setEditor(MODE === "mock" ? "mock" : ""); }
+    // who is this? inside monday the view context has the user (no extra permission); otherwise ask the API
+    let meId = "";
+    try {
+      if (MODE === "monday") { const ctx = await withTimeout(monday.get("context"), 15000, "Reading monday context"); meId = ctx && ctx.data && ctx.data.user && ctx.data.user.id; }
+    } catch (e) {}
+    if (!meId && MODE !== "mock") { try { const me = await withTimeout(Backend.api(`query{ me { id } }`), 20000, "Checking who you are"); meId = me.me.id; } catch (e) {} }
+    setEditor(MODE === "mock" ? "mock" : String(meId || ""));
+    if (MODE !== "mock" && !CAN_EDIT) console.info("View-only: user", meId || "(unknown)", "is not on the editors list");
     render();
     $("status").innerHTML = `${SPIN} Loading calendar…`;
     // installs, jobs and people load side by side; bars show as soon as installs arrive
