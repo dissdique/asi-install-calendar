@@ -337,7 +337,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b23";
+const BUILD = "b24";
 let CAN_EDIT = false;
 function setEditor(userId) {
   CAN_EDIT = MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId));
@@ -1924,7 +1924,9 @@ async function olCalendars(force) {
   for (const c of j.value || []) {
     const k = calKey(c.name);
     if (!(k in CONFIG.calendars) || CONFIG.calendars[k] === undefined) continue;
-    if (!/\(use this\)/i.test(c.name) && byKey.has(k)) continue;          // prefer the "(use this)" one
+    const had = byKey.get(k);
+    // duplicates (e.g. a read-only copy added from a publish link): keep the editable one, then the "(use this)" one
+    if (had && (had.canEdit && !c.canEdit || (had.canEdit === c.canEdit && /\(use this\)/i.test(had.name)))) continue;
     byKey.set(k, { id: c.id, name: c.name, canEdit: c.canEdit, key: k });
   }
   OL.cals = byKey;
