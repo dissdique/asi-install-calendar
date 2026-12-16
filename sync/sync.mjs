@@ -143,12 +143,12 @@ async function main() {
   // 1. every calendar must download, or nothing changes (a failed download must not look like "all events deleted")
   const events = [];
   for (const [name, url] of Object.entries(urls)) {
-    if (!(calKey(name) in CFG.calendars)) { log(`skip calendar "${name}" (not a region calendar)`); continue; }
+    if (!(calKey(name) in CFG.calendars)) { log("skipped one calendar that is not a region calendar"); continue; }
     const r = await fetch(url.replace(/calendar\.html$/, "calendar.ics"));
     const text = await r.text();
-    if (!r.ok || !text.includes("BEGIN:VCALENDAR")) throw new Error(`Could not read "${name}" (HTTP ${r.status}). Nothing changed.`);
+    if (!r.ok || !text.includes("BEGIN:VCALENDAR")) throw new Error(`Could not read the ${calKey(name)} calendar (HTTP ${r.status}). Nothing changed.`);
     const evs = parseIcs(text, name).filter(e => e.end >= win.start && e.start <= win.end);
-    log(`${name}: ${evs.length} events in window`);
+    log(`${calKey(name)}: ${evs.length} events in window`);
     events.push(...evs);
   }
 
@@ -170,7 +170,8 @@ async function main() {
 
   const p = plan(events, rows, wip, win);
   log(`window ${win.start} → ${win.end}: ${events.length} events, ${rows.length} board rows → +${p.creates.length} ~${p.updates.length} −${p.deletes.length}`);
-  if (p.skipped.length) log("skipped:\n  " + p.skipped.join("\n  "));
+  // the repository is public, so its run logs are too: log counts only, never job names
+  if (p.skipped.length) log(`${p.skipped.length} events skipped (job # not on WIP)`);
   if (p.deletes.length > CFG.maxDeletes) { log(`STOP: ${p.deletes.length} deletions is more than the ${CFG.maxDeletes} limit — check the calendars. Deletions skipped.`); p.deletes = []; }
   if (DRY) { log("dry run — no changes"); return; }
 
