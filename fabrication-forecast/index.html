@@ -97,6 +97,8 @@ h3{margin:16px 0 8px;font-size:14px;color:var(--yel)}
 
 <script>
 const BOARD_FALLBACK = 9204266183;
+// Who can open this tab. Add monday user IDs here to give others access.
+const ALLOWED_USERS = ['24963359']; // Mike Hayashi
 const COLS = {tc:'date2', fab:'date_mm26p7jf', js:'dropdown_mkt324hh', cnc:'color_mkr5y8fn', fabS:'color_mkr5z0jb',
   paint:'color_mkr5jrn9', led:'color_mkr6v8wj', asm:'color_mkr58e0j', ship:'dropdown9'};
 const DEFAULTS = {
@@ -350,7 +352,15 @@ function importEstimates(data){
 }
 
 (async function init(){
-  try{ if(monday){ const c=await monday.get('context'); if(c&&c.data&&c.data.boardId) BOARD=c.data.boardId; } }catch(e){}
+  let uid=null;
+  try{ if(monday){ const c=await monday.get('context'); if(c&&c.data){ if(c.data.boardId) BOARD=c.data.boardId; uid=c.data.user&&c.data.user.id; } } }catch(e){}
+  if(!window.__TEST_ITEMS && !ALLOWED_USERS.includes(String(uid))){
+    document.querySelector('header .sp').nextElementSibling.textContent='';
+    ['refresh','gear'].forEach(id=>document.getElementById(id).style.display='none');
+    document.querySelector('.tabs').style.display='none';
+    document.getElementById('main').innerHTML='<div class="card note" style="font-size:15px">Fabrication Forecast isn\'t available yet. It\'s being tested. Check back soon.</div>';
+    return;
+  }
   const s=await load('settings'); if(s) S={...clone(DEFAULTS),...s,steps:{...DEFAULTS.steps,...(s.steps||{})},hours:{...DEFAULTS.hours,...(s.hours||{})}};
   EST=(await load('estimates'))||{};
   if(window.__TEST_ITEMS){ ITEMS=window.__TEST_ITEMS.map(norm); document.getElementById('loaded').textContent=ITEMS.length+' jobs (test data)'; render(); return; }
