@@ -1,0 +1,19 @@
+name: Calendar sync (Outlook -> monday)
+on:
+  schedule:
+    - cron: "*/15 11-23 * * 1-5"   # every 15 min, 5am-6pm Central (UTC times), Mon-Fri
+    - cron: "*/15 0 * * 2-6"       # 6-7pm Central
+  workflow_dispatch: {}            # "Run workflow" button for an immediate sync
+concurrency: { group: calendar-sync, cancel-in-progress: false }
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node sync/sync.mjs
+        env:
+          MONDAY_TOKEN: ${{ secrets.MONDAY_TOKEN }}
+          ICS_URLS: ${{ secrets.ICS_URLS }}

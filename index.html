@@ -337,10 +337,12 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b26";
+const BUILD = "b27";
 let CAN_EDIT = false;
+// Read-only: schedulers schedule in Outlook; a background sync copies the region calendars onto the board.
+const READ_ONLY = true;
 function setEditor(userId) {
-  CAN_EDIT = MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId));
+  CAN_EDIT = !READ_ONLY && (MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId)));
   document.body.classList.toggle("readonly", !CAN_EDIT);
 }
 if (/[?&]tools=1/.test(location.search)) document.addEventListener("DOMContentLoaded", () => document.body.classList.add("tools"));
@@ -1093,7 +1095,7 @@ function openDialog(entry, start, end) {
   D.itemId = entry ? String(entry.itemId) : null;
   D.installers = entry ? entry.installers.map(String) : [];
   if (!CAN_EDIT && !entry) return;
-  $("dlgTitle").textContent = !CAN_EDIT ? "Install (view only)" : entry ? "Edit install" : "Add install";
+  $("dlgTitle").textContent = !CAN_EDIT ? "Install — change it in Outlook" : entry ? "Edit install" : "Add install";
   ["jobInput", "startInput", "endInput", "notesInput", "userInput"].forEach(id => { if ($(id)) $(id).disabled = !CAN_EDIT; });
   const item = D.itemId ? S.items.get(D.itemId) : null;
   $("jobInput").value = item ? item.name : (entry ? entry.jobName || "" : "");
@@ -2107,6 +2109,7 @@ function olButton() {
   b.title = OL.failed || `Signed in as ${OL.account.username}. Click to sync now.`;
 }
 async function olStart() {
+  if (READ_ONLY) { const b = $("olBtn"); if (b) b.style.display = "none"; return; }
   if (!OL.enabled) { const b = $("olBtn"); if (b) b.style.display = "none"; return; }
   if (MODE === "mock" || !CAN_EDIT) { olButton(); return; }
   try { await olInit(); } catch (e) { OL.failed = e.message; }
