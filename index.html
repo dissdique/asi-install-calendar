@@ -337,7 +337,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b25";
+const BUILD = "b26";
 let CAN_EDIT = false;
 function setEditor(userId) {
   CAN_EDIT = MODE === "mock" || Object.values(CONFIG.editors).some(x => x.monday === String(userId));
@@ -491,7 +491,13 @@ const RealBackend = {
       if (r.status === 401 || r.status === 403) { showLogin("That monday key didn't work — sign in again."); throw new Error("Not signed in"); }
       res = await r.json().catch(() => { throw new Error(`monday answered ${r.status}`); });
     }
-    if (res.errors && res.errors.length) throw new Error(res.errors[0].message);
+    if (res.errors && res.errors.length) {
+      const detail = res.errors.map(e => [e.message, e.extensions && (e.extensions.code || ""), e.extensions && e.extensions.error_data ? JSON.stringify(e.extensions.error_data) : "",
+        e.extensions && e.extensions.problems ? JSON.stringify(e.extensions.problems) : "", e.path ? e.path.join(".") : ""].filter(Boolean).join(" ")).join(" | ");
+      const op = (query.match(/\b(create_item|change_multiple_column_values|delete_item|items_page|next_items_page|me|items)\b/) || ["?"])[0];
+      console.error("monday API error", op, res.errors, query.slice(0, 300), variables);
+      throw new Error(`monday ${op}: ${detail}`.slice(0, 400));
+    }
     if (res.error_message) throw new Error(res.error_message);
     return res.data;
   },
@@ -2089,7 +2095,7 @@ async function olSync(quiet) {
     if (!quiet || st.add || st.upd || st.del) toast(`Outlook sync: +${st.add} ~${st.upd} −${st.del}${st.push ? ` · ${st.push} sent to Outlook` : ""}`);
     if (st.skip.length) console.info("Outlook sync skipped:\n" + st.skip.join("\n"));
   } catch (err) {
-    OL.failed = err.message; toast(err.message, "error");
+    OL.failed = "Outlook sync stopped: " + err.message; toast(OL.failed, "error"); console.error(err);
   } finally { OL.syncing = false; olButton(); }
 }
 function olButton() {
