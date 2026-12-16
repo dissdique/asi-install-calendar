@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fabrication Forecast</title>
+<script src="https://cdn.jsdelivr.net/npm/monday-sdk-js@0.5.5/dist/main.js"></script>
+<style>
+:root{--bg:#181b24;--panel:#222634;--line:#323849;--ink:#e8eaf0;--dim:#9aa1b4;--yel:#f6c21c;
+--green:#2fb67c;--amber:#f0a23a;--red:#e2445c;--blue:#4c8dff;--gray:#5d6475}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-bottom:3px solid var(--yel);background:#11131a;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0 8px 0 0;color:var(--yel);letter-spacing:.3px}
+.tabs{display:flex;gap:4px}
+.tab{background:none;border:1px solid var(--line);color:var(--dim);padding:6px 12px;border-radius:6px;cursor:pointer;font:inherit}
+.tab.on{background:var(--yel);color:#111;border-color:var(--yel);font-weight:600}
+.sp{flex:1}
+.btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);padding:6px 10px;border-radius:6px;cursor:pointer;font:inherit}
+.btn:hover{border-color:var(--yel)}
+.meta{color:var(--dim);font-size:12px}
+main{padding:14px;max-width:1400px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+.kpis{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.kpi{flex:1 1 150px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi b{display:block;font-size:22px}
+.kpi span{color:var(--dim);font-size:12px}
+.chart{display:flex;align-items:flex-end;gap:8px;height:230px;position:relative;padding-top:18px}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;cursor:pointer;min-width:0}
+.bar{width:100%;max-width:70px;border-radius:5px 5px 0 0;position:relative;min-height:2px}
+.bar .pct{position:absolute;top:-17px;left:0;right:0;text-align:center;font-size:11px;color:var(--ink);white-space:nowrap}
+.col .lab{font-size:11px;color:var(--dim);margin-top:5px;text-align:center;white-space:nowrap}
+.col.sel .lab{color:var(--yel);font-weight:600}
+.capline{position:absolute;left:0;right:0;border-top:2px dashed var(--yel);pointer-events:none}
+.capline span{position:absolute;right:0;top:-16px;font-size:11px;color:var(--yel)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--dim);font-weight:500;border-bottom:1px solid var(--line);padding:6px}
+td{padding:6px;border-bottom:1px solid #2a2f3e;vertical-align:top}
+tr.job{cursor:pointer}tr.job:hover td{background:#2a3042}
+tr.od td{background:rgba(226,68,92,.12)}
+tr.wk td{background:#1c2030;color:var(--yel);font-weight:600;padding-top:10px}
+.tag{display:inline-block;font-size:10px;padding:1px 5px;border-radius:4px;background:#3a4054;color:var(--dim);margin-left:4px}
+.tag.late{background:var(--red);color:#fff}.tag.ill{background:#5b4bb3;color:#fff}.tag.non{background:#3a4054;color:#cfd3de}
+.pill{display:inline-block;font-size:11px;padding:1px 6px;border-radius:9px;background:#333a4d;color:#cfd3de;white-space:nowrap}
+.note{color:var(--dim);font-size:12px}
+.mon{border-bottom:1px solid var(--line);padding:10px 0}
+.mon:last-child{border:0}
+.monhead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;cursor:pointer}
+.monhead b{font-size:14px}
+.track{position:relative;height:30px;margin-top:8px;background:#1b1f2b;border-radius:6px}
+.seg{position:absolute;top:3px;bottom:3px;border-radius:4px;font-size:10px;line-height:24px;padding:0 4px;overflow:hidden;white-space:nowrap;color:#fff}
+.seg.done{background:var(--gray);color:#cfd3de}.seg.ok{background:var(--blue)}.seg.warn{background:var(--amber);color:#111}.seg.bad{background:var(--red)}
+.seg.unset{outline:2px dashed rgba(255,255,255,.5);outline-offset:-2px}
+.today{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--yel)}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;font-size:12px;color:var(--dim)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--dim);margin-bottom:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+#settings{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:20;overflow:auto}
+#settings .box{background:var(--panel);max-width:720px;margin:30px auto;border-radius:12px;padding:18px;border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}
+.grid label{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
+input[type=number]{width:70px;background:#151821;color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px}
+h3{margin:16px 0 8px;font-size:14px;color:var(--yel)}
+.err{color:var(--red);padding:20px}
+@media(max-width:640px){.hide-s{display:none}.chart{height:180px}.col .lab{font-size:10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Fabrication Forecast</h1>
+  <div class="tabs"><button class="tab on" data-t="cnc">CNC Load</button><button class="tab" data-t="mon">Monuments</button></div>
+  <div class="sp"></div>
+  <span class="meta" id="loaded"></span>
+  <button class="btn" id="refresh">↻ Refresh</button>
+  <button class="btn" id="gear">⚙ Settings</button>
+</header>
+<main id="main"><div class="note">Loading jobs from ASI Production WIP…</div></main>
+
+<div id="settings"><div class="box">
+  <div style="display:flex;align-items:center"><h2 style="margin:0;font-size:17px">Settings</h2><div class="sp"></div><button class="btn" id="close">Close</button></div>
+  <p class="note">Default hours and step days are starter guesses, not ASI data. Import Labor Estimator results or adjust these as real hours come in. Changes are shared with everyone who opens this tab.</p>
+  <h3>CNC capacity</h3>
+  <div class="grid">
+    <label>Cut hours per working day <input type="number" step="0.5" id="s_hpd"></label>
+    <label>CNC lead before Target Completion (work days, used when Target Fab Date is empty) <input type="number" id="s_lead"></label>
+  </div>
+  <h3>Monument steps (working days, counted back from Target Completion)</h3>
+  <div class="grid" id="s_steps"></div>
+  <h3>Default CNC hours by Job Summary</h3>
+  <div class="grid" id="s_hours"></div>
+  <h3>Labor Estimator import</h3>
+  <p class="note">Load the JSON from the Labor Estimator's "Export for scheduling". Its CNC hours replace the default for that job number.</p>
+  <input type="file" id="s_file" accept=".json,application/json"> <span class="note" id="s_imp"></span>
+  <div style="margin-top:8px"><button class="btn" id="s_clearimp">Clear imported estimates</button></div>
+  <div style="margin-top:18px;display:flex;gap:8px"><button class="btn" id="s_save" style="background:var(--yel);color:#111;font-weight:600">Save</button><button class="btn" id="s_reset">Reset to defaults</button></div>
+</div></div>
+
+<script>
+const BOARD_FALLBACK = 9204266183;
+const COLS = {tc:'date2', fab:'date_mm26p7jf', js:'dropdown_mkt324hh', cnc:'color_mkr5y8fn', fabS:'color_mkr5z0jb',
+  paint:'color_mkr5jrn9', led:'color_mkr6v8wj', asm:'color_mkr58e0j', ship:'dropdown9'};
+const DEFAULTS = {
+  hpd: 12, lead: 8,
+  steps: {CNC:2, Fab:5, Paint:3, LED:2, Assembly:2},
+  hours: {"Aluminum Letters":3,"Aluminum Letters on a Bar":3,"Fabricated Letters":3,"Standing Letters":3,"T-Fixture":1.5,
+   "Fabricated T-Fixture":2,"Single Post & Panel":2,"Post & Panel":2,"Double Post & Panel":3,"Fabricated Post & Panel":3,
+   "Wall Mount Aluminum Panel":1.5,"Wall Mount ACM Panels":2,"Wall Mount Dibond Panel":1.5,"Overhead":1,"CNC ADA":2,"Directory":2,
+   "HDU":3,"Illuminated Logo":3,"Non-Illuminated Logo":2,"Halo-Lit Logo":3,"Illuminated Flex Face":2,"Illuminated Wall Mount Panel":3,
+   "Illuminated Letters on Cloud":3,"Clearance Bar":1,"Donor Wall":2,"Illuminated Monument":6,"Non-Illuminated Monument":4,"Unknown type":2},
+};
+const CNC_FINISHED = ['Done','Made Out Items','In Paint'];
+const DONE = {
+  CNC:['Done','Made Out Items','In Paint'],
+  Fab:['Done','In Paint','Ready For Final Assembly','Final Assembly Complete'],
+  Paint:['Done','Nothing For Us'],
+  LED:['Done'],
+  Assembly:['Done','Packed/ Checked','Ready For Install','Shipped','Installed']
+};
+const ASM_GONE = ['Shipped','Installed','Done'];
+const STEP_COL = {CNC:'cnc', Fab:'fabS', Paint:'paint', LED:'led', Assembly:'asm'};
+
+let monday = null; try { monday = window.mondaySdk ? window.mondaySdk() : null; } catch(e) {}
+let S = clone(DEFAULTS), EST = {}, ITEMS = [], BOARD = BOARD_FALLBACK, TAB = 'cnc', SELWK = null;
+function clone(o){return JSON.parse(JSON.stringify(o))}
+
+/* ---------- dates (local, working days Mon-Fri) ---------- */
+function D(s){ if(!s) return null; const m=String(s).match(/(\d{4})-(\d{2})-(\d{2})/); return m? new Date(+m[1],m[2]-1,+m[3]) : null; }
+function today(){ const t=new Date(); return new Date(t.getFullYear(),t.getMonth(),t.getDate()); }
+function isWork(d){ const w=d.getDay(); return w>0 && w<6; }
+function addWork(d,n){ const r=new Date(d); let s=n<0?-1:1, k=Math.abs(n); while(k>0){ r.setDate(r.getDate()+s); if(isWork(r)) k--; } return r; }
+function monday0(d){ const r=new Date(d); const w=(r.getDay()+6)%7; r.setDate(r.getDate()-w); return r; }
+function fmt(d){ return d? (d.getMonth()+1)+'/'+d.getDate() : '—'; }
+function fmtY(d){ return d? fmt(d)+'/'+String(d.getFullYear()).slice(2) : '—'; }
+function key(d){ return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); }
+function esc(s){ return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+/* ---------- storage ---------- */
+async function load(k){
+  try{ if(monday){ const r=await monday.storage.instance.getItem(k); const v=r&&r.data&&r.data.value; if(v) return JSON.parse(v); } }catch(e){}
+  try{ const v=localStorage.getItem('ff_'+k); if(v) return JSON.parse(v);}catch(e){}
+  return null;
+}
+async function save(k,v){
+  const s=JSON.stringify(v); let ok=false;
+  try{ if(monday){ const r=await monday.storage.instance.setItem(k,s); ok=!r||!r.data||r.data.success!==false; } }catch(e){}
+  try{ localStorage.setItem('ff_'+k,s); }catch(e){}
+  return ok;
+}
+
+/* ---------- data ---------- */
+function jobNo(name){ const m=String(name).match(/^\s*(\d{4,6})/); return m?m[1]:null; }
+async function gql(query,variables){
+  const r = await monday.api(query,{variables});
+  if(r.errors) throw new Error(r.errors.map(e=>e.message).join('; '));
+  return r.data;
+}
+async function fetchItems(){
+  const ids = JSON.stringify(Object.values(COLS));
+  const F = `items{ id name column_values(ids:${ids}){ id text } }`;
+  let d = await gql(`query($b:[ID!]){ boards(ids:$b){ items_page(limit:500){ cursor ${F} } } }`,{b:[String(BOARD)]});
+  let page = d.boards[0].items_page, out = page.items;
+  while(page.cursor){
+    d = await gql(`query($c:String!){ next_items_page(limit:500,cursor:$c){ cursor ${F} } }`,{c:page.cursor});
+    page = d.next_items_page; out = out.concat(page.items);
+  }
+  return out.map(norm);
+}
+function norm(it){
+  const v={}; (it.column_values||[]).forEach(c=>v[c.id]=c.text||'');
+  const g=k=>v[COLS[k]]||'';
+  return {id:it.id, name:it.name, job:jobNo(it.name), tc:D(g('tc')), fab:D(g('fab')),
+    js:g('js')?g('js').split(',').map(s=>s.trim()).filter(Boolean):[],
+    cnc:g('cnc'), fabS:g('fabS'), paint:g('paint'), led:g('led'), asm:g('asm'), ship:g('ship')};
+}
+
+/* ---------- CNC model ---------- */
+function cncHours(it){
+  if(it.job && EST[it.job]!=null) return {h:EST[it.job], est:false};
+  let h=0, hit=false;
+  it.js.forEach(l=>{ if(S.hours[l]!=null){ h+=+S.hours[l]; hit=true; } });
+  return {h: hit?h:+S.hours['Unknown type'], est:true};
+}
+function cncJobs(){
+  const t=today();
+  return ITEMS.filter(i=>i.cnc && !CNC_FINISHED.includes(i.cnc)).map(i=>{
+    const due = i.fab || (i.tc? addWork(i.tc,-S.lead) : null);
+    const {h,est}=cncHours(i);
+    return {...i, due, h, est, overdue: due && due<t, stale: due && (t-due)/864e5>21, dueFromTc: !i.fab && !!i.tc};
+  });
+}
+function schedule(jobs){
+  // fill capacity day by day from today: overdue + scheduled by due date, unscheduled last
+  const t=today(); let d=new Date(t); if(!isWork(d)) d=addWork(d,1);
+  let left=S.hpd;
+  const order=[...jobs].sort((a,b)=>(a.due?a.due:8.64e15)-(b.due?b.due:8.64e15));
+  order.forEach(j=>{
+    let need=j.h;
+    while(need>1e-9){ const take=Math.min(left,need); need-=take; left-=take; if(left<=1e-9 && need>1e-9){ d=addWork(d,1); left=S.hpd; } }
+    j.proj=new Date(d); j.willLate = j.due && j.proj>j.due;
+    if(left<=1e-9){ d=addWork(d,1); left=S.hpd; }
+  });
+  return {open:new Date(d), openHrs:left};
+}
+
+function renderCNC(){
+  const jobs=cncJobs(); const sch=schedule(jobs);
+  const t=today(), wk0=monday0(t), weekCap=S.hpd*5;
+  const buckets=[{k:'od',lab:'Overdue',jobs:[]}];
+  for(let w=0;w<8;w++){ const s=new Date(wk0); s.setDate(s.getDate()+7*w); buckets.push({k:key(s),start:s,lab:fmt(s),now:w===0,jobs:[]}); }
+  const later={k:'later',lab:'Later',jobs:[]}, none={k:'none',lab:'No date',jobs:[]};
+  jobs.forEach(j=>{
+    if(!j.due) return none.jobs.push(j);
+    if(j.overdue) return buckets[0].jobs.push(j);
+    const b=buckets.find(b=>b.start && key(monday0(j.due))===b.k); (b||later).jobs.push(j);
+  });
+  const all=[...buckets,later,none];
+  const tot=jobs.reduce((a,j)=>a+j.h,0), od=buckets[0].jobs.reduce((a,j)=>a+j.h,0);
+  const late=jobs.filter(j=>j.willLate).length, estN=jobs.filter(j=>j.est).length;
+  const sum=b=>b.jobs.reduce((a,j)=>a+j.h,0);
+  const max=Math.max(weekCap*1.15,...all.filter(b=>b.k!=='none'&&b.k!=='later').map(sum));
+  const color=p=>p>1?'var(--red)':p>=.8?'var(--amber)':'var(--green)';
+  let bars=all.filter(b=>b.k!=='none'&&b.k!=='later').map(b=>{
+    const h=sum(b), p=h/weekCap, pct=b.k==='od'?h.toFixed(1)+'h':Math.round(p*100)+'%';
+    return `<div class="col ${SELWK===b.k?'sel':''}" data-k="${b.k}"><div class="bar" style="height:${(h/max*100).toFixed(1)}%;background:${b.k==='od'?'var(--red)':color(p)}"><span class="pct">${h?pct:''}</span></div><div class="lab" style="${b.now?'color:var(--yel)':''}">${b.lab}<br>${h.toFixed(1)}h</div></div>`;
+  }).join('');
+  const capPct=(weekCap/max*100).toFixed(1);
+  const show = SELWK? all.filter(b=>b.k===SELWK) : all;
+  let rows='';
+  show.forEach(b=>{ if(!b.jobs.length) return;
+    rows+=`<tr class="wk"><td colspan="8">${b.k==='od'?'Overdue for CNC':b.k==='none'?'No Target Fab or Target Completion date':b.k==='later'?'Later than 8 weeks':'Week of '+fmtY(b.start)} · ${sum(b).toFixed(1)} h · ${b.jobs.length} jobs</td></tr>`;
+    b.jobs.sort((x,y)=>(x.due||0)-(y.due||0)).forEach(j=>{
+      rows+=`<tr class="job ${j.overdue?'od':''}" data-id="${j.id}"><td>${esc(j.job||'')}</td><td>${esc(j.name.replace(/^\s*[\d\/]+\s*/,''))}</td>
+      <td class="hide-s">${esc(j.js.join(', ')||'—')}</td><td><span class="pill">${esc(j.cnc)}</span>${j.stale?'<span class="tag" style="background:#6b5a1e;color:#ffe9a6" title="CNC date passed over 3 weeks ago. Status may need updating.">check status</span>':''}</td>
+      <td>${fmt(j.due)}${j.dueFromTc?'<span class="tag" title="No Target Fab Date; counted back from Target Completion">from TC</span>':''}</td>
+      <td class="hide-s">${fmt(j.tc)}</td><td>${j.h.toFixed(1)}${j.est?'<span class="tag" title="Default hours for its Job Summary">est</span>':''}</td>
+      <td>${fmt(j.proj)}${j.willLate?'<span class="tag late">late</span>':''}</td></tr>`;
+    });
+  });
+  return `<div class="kpis">
+    <div class="kpi"><b>${jobs.length}</b><span>jobs with open CNC work</span></div>
+    <div class="kpi"><b>${tot.toFixed(0)} h</b><span>CNC hours in queue ≈ ${(tot/S.hpd).toFixed(1)} work days</span></div>
+    <div class="kpi"><b style="color:${od?'var(--red)':'inherit'}">${od.toFixed(1)} h</b><span>${buckets[0].jobs.length} jobs past their CNC date (${jobs.filter(j=>j.stale).length} over 3 weeks: check status)</span></div>
+    <div class="kpi"><b>${fmt(sch.open)}</b><span>soonest open CNC slot (${sch.openHrs.toFixed(1)} h free that day)</span></div>
+    <div class="kpi"><b style="color:${late?'var(--amber)':'inherit'}">${late}</b><span>jobs projected to miss their CNC date</span></div>
+  </div>
+  <div class="card"><div class="legend"><span>Weekly capacity ${weekCap} h · this week in yellow (${S.hpd} h/day × 5)</span><span><i style="background:var(--green)"></i>&lt;80%</span><span><i style="background:var(--amber)"></i>80–100%</span><span><i style="background:var(--red)"></i>over</span><span>Tap a week to filter</span></div>
+  <div class="chart" id="chart">${bars}<div class="capline" style="bottom:calc(${capPct}% * (100% - 52px) / 100% + 34px)"><span>capacity</span></div></div></div>
+  <div class="card" style="overflow-x:auto">${SELWK?'<button class="btn" id="allwk" style="margin-bottom:8px">Show all weeks</button>':''}
+  <table><thead><tr><th>Job</th><th>Name</th><th class="hide-s">Job Summary</th><th>CNC</th><th>CNC due</th><th class="hide-s">Target Compl.</th><th>Hrs</th><th>Projected</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="note">No jobs.</td></tr>'}</tbody></table>
+  <p class="note">CNC due = Target Fab Date (or Target Completion minus ${S.lead} work days). Projected = when the job would finish if CNC works the queue in due-date order at ${S.hpd} h/day. ${estN} of ${jobs.length} jobs use default hours.</p></div>`;
+}
+
+/* ---------- Monuments ---------- */
+function monJobs(){
+  return ITEMS.filter(i=>i.js.some(l=>/monument/i.test(l)) && !ASM_GONE.includes(i.asm)).map(i=>{
+    const ill=i.js.some(l=>/^illuminated monument$/i.test(l));
+    const seq=['CNC','Fab','Paint'].concat(ill?['LED']:[]).concat(['Assembly']);
+    const steps=[]; let end=i.tc;
+    if(end){ for(let k=seq.length-1;k>=0;k--){ const n=seq[k], dur=+S.steps[n]||1;
+      const fin=end, st=addWork(fin,-(dur-1)); steps.unshift({n,st,fin}); end=addWork(st,-1); } }
+    else seq.forEach(n=>steps.push({n,st:null,fin:null}));
+    const t=today();
+    steps.forEach(s=>{ s.status=i[STEP_COL[s.n]]||''; s.done=DONE[s.n].includes(s.status);
+      s.state = s.done?'done' : (s.fin && s.fin<t)?'bad' : (s.st && s.st<=t)?'warn':'ok'; });
+    return {...i, ill, steps, behind:steps.some(s=>s.state==='bad')};
+  }).sort((a,b)=>(a.tc||8.64e15)-(b.tc||8.64e15));
+}
+function renderMon(){
+  const ms=monJobs(), t=today();
+  if(!ms.length) return `<div class="card note">No open monuments. A job counts as a monument when its Job Summary includes Illuminated or Non-Illuminated Monument, and it drops off once Assembly is Shipped, Installed or Done.</div>`;
+  const dated=ms.filter(m=>m.tc);
+  let lo=new Date(Math.min(t, ...dated.map(m=>m.steps[0].st))); lo.setDate(lo.getDate()-2);
+  let hi=new Date(Math.max(addWork(t,5), ...dated.map(m=>m.tc))); hi.setDate(hi.getDate()+2);
+  const span=hi-lo, x=d=>((d-lo)/span*100);
+  const nm={CNC:'CNC',Fab:'Fab',Paint:'Paint',LED:'LED',Assembly:'Asm'};
+  let html=`<div class="kpis"><div class="kpi"><b>${ms.length}</b><span>open monuments</span></div>
+   <div class="kpi"><b style="color:${ms.filter(m=>m.behind).length?'var(--red)':'inherit'}">${ms.filter(m=>m.behind).length}</b><span>behind schedule</span></div>
+   <div class="kpi"><b>${ms.filter(m=>m.steps.some(s=>s.state==='warn')).length}</b><span>with a step that should have started</span></div></div>
+   <div class="card"><div class="legend"><span><i style="background:var(--gray)"></i>complete</span><span><i style="background:var(--blue)"></i>on track</span><span><i style="background:var(--amber)"></i>should have started</span><span><i style="background:var(--red)"></i>should be finished</span><span><i style="outline:2px dashed #aaa;outline-offset:-2px"></i>no status set</span><span><i style="background:var(--yel);width:3px"></i>today</span><span>${fmtY(lo)} → ${fmtY(hi)}</span></div>`;
+  ms.forEach(m=>{
+    html+=`<div class="mon"><div class="monhead" data-id="${m.id}"><b>${esc(m.job||'')}</b><span>${esc(m.name.replace(/^\s*[\d\/]+\s*/,''))}</span>
+      <span class="tag ${m.ill?'ill':'non'}">${m.ill?'Illuminated':'Non-Illuminated'}</span>${m.behind?'<span class="tag late">Behind</span>':''}
+      <span class="sp"></span><span class="note">Target Completion ${fmtY(m.tc)}</span></div>`;
+    if(m.tc){ html+=`<div class="track">`+m.steps.map(s=>{ const l=x(s.st), w=Math.max(x(addWork(s.fin,0))-l+ (100/ (span/864e5)),1.2);
+        return `<div class="seg ${s.state} ${s.status?'':'unset'}" style="left:${l}%;width:${w}%" title="${s.n}: ${fmt(s.st)}–${fmt(s.fin)} · ${esc(s.status||'no status')}">${nm[s.n]}</div>`;}).join('')
+        +`<div class="today" style="left:${x(t)}%"></div></div>`; }
+    else html+=`<div class="note">No Target Completion date, so it can't be back-scheduled.</div>`;
+    html+=`<div class="steps">`+m.steps.map(s=>`<span><b style="color:${s.state==='bad'?'var(--red)':s.state==='warn'?'var(--amber)':'var(--ink)'}">${s.n}</b> ${s.st?fmt(s.st)+'–'+fmt(s.fin):''} · ${esc(s.status||'no status')}</span>`).join(' ')+`</div></div>`;
+  });
+  return html+`</div><p class="note">Steps count back from Target Completion: CNC ${S.steps.CNC}d → Fab ${S.steps.Fab}d → Paint ${S.steps.Paint}d → LED ${S.steps.LED}d (illuminated only) → Assembly ${S.steps.Assembly}d, Mon–Fri. These are starter guesses; change them in Settings.</p>`;
+}
+
+/* ---------- UI ---------- */
+function render(){
+  const m=document.getElementById('main');
+  m.innerHTML = TAB==='cnc'? renderCNC() : renderMon();
+  m.querySelectorAll('[data-id]').forEach(el=>el.onclick=()=>openItem(el.dataset.id));
+  m.querySelectorAll('.col').forEach(el=>el.onclick=()=>{ SELWK = SELWK===el.dataset.k?null:el.dataset.k; render(); });
+  const a=document.getElementById('allwk'); if(a) a.onclick=()=>{SELWK=null;render();};
+}
+function openItem(id){ try{ if(monday) monday.execute('openItemCard',{itemId:+id}); }catch(e){} }
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{ TAB=b.dataset.t; document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b)); render(); });
+
+async function refresh(){
+  const L=document.getElementById('loaded'); L.textContent='Loading…';
+  try{ ITEMS = await fetchItems(); L.textContent=ITEMS.length+' jobs · '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}); render(); }
+  catch(e){ L.textContent=''; document.getElementById('main').innerHTML=`<div class="err">Couldn't load the board: ${esc(e.message)}</div>`; }
+}
+document.getElementById('refresh').onclick=refresh;
+
+/* settings */
+function fillSettings(){
+  s_hpd.value=S.hpd; s_lead.value=S.lead;
+  s_steps.innerHTML=Object.keys(DEFAULTS.steps).map(k=>`<label>${k}${k==='LED'?' (illuminated)':''} <input type="number" min="1" data-step="${k}" value="${S.steps[k]}"></label>`).join('');
+  s_hours.innerHTML=Object.keys(S.hours).sort().map(k=>`<label>${esc(k)} <input type="number" step="0.25" min="0" data-h="${esc(k)}" value="${S.hours[k]}"></label>`).join('');
+  s_imp.textContent=Object.keys(EST).length+' jobs imported';
+}
+gear.onclick=()=>{ fillSettings(); settings.style.display='block'; };
+close.onclick=()=>settings.style.display='none';
+s_save.onclick=async()=>{
+  S.hpd=+s_hpd.value||DEFAULTS.hpd; S.lead=+s_lead.value||0;
+  s_steps.querySelectorAll('input').forEach(i=>S.steps[i.dataset.step]=Math.max(1,+i.value||1));
+  s_hours.querySelectorAll('input').forEach(i=>S.hours[i.dataset.h]=+i.value||0);
+  await save('settings',S); settings.style.display='none'; render();
+};
+s_reset.onclick=async()=>{ S=clone(DEFAULTS); await save('settings',S); fillSettings(); render(); };
+s_clearimp.onclick=async()=>{ EST={}; await save('estimates',EST); fillSettings(); render(); };
+s_file.onchange=async e=>{
+  const f=e.target.files[0]; if(!f) return;
+  try{ const n=importEstimates(JSON.parse(await f.text())); await save('estimates',EST); s_imp.textContent=`Imported CNC hours for ${n} jobs · ${Object.keys(EST).length} total`; render(); }
+  catch(err){ s_imp.textContent='Could not read that file: '+err.message; }
+};
+function importEstimates(data){
+  let n=0; const seen=new Set();
+  const jobKey=o=>{ for(const k of ['order','orderNumber','order_no','job','jobNumber','job_number','jobNo','number']) if(o[k]!=null){ const m=String(o[k]).match(/(\d{4,6})/); if(m) return m[1]; } return null; };
+  const num=v=>typeof v==='number'?v:(typeof v==='string'&&v.trim()!==''&&!isNaN(v)?+v:null);
+  const cnc=o=>{
+    for(const g of ['hours','depts','deptHours','departments','teamHours']) if(o[g]&&typeof o[g]==='object'){ for(const k in o[g]) if(/^cnc$/i.test(k)){ const v=o[g][k]; const h=num(v)??num(v&&v.hours); if(h!=null) return h; const mm=num(v&&(v.min??v.minutes)); if(mm!=null) return mm/60; } }
+    for(const g of ['minutes','deptMinutes','mins','teamMinutes']) if(o[g]&&typeof o[g]==='object'){ for(const k in o[g]) if(/^cnc$/i.test(k)&&num(o[g][k])!=null) return num(o[g][k])/60; }
+    for(const k in o){ if(/^cnc$/i.test(k)&&num(o[k])!=null) return num(o[k]); if(/^cnc_?(min|minutes)$/i.test(k)&&num(o[k])!=null) return num(o[k])/60; if(/^cnc_?(h|hrs|hours)$/i.test(k)&&num(o[k])!=null) return num(o[k]); }
+    return null;
+  };
+  (function walk(o){ if(!o||typeof o!=='object'||seen.has(o)) return; seen.add(o);
+    if(Array.isArray(o)) return o.forEach(walk);
+    const j=jobKey(o), h=cnc(o); if(j&&h!=null){ EST[j]=Math.round(h*100)/100; n++; return; }
+    Object.values(o).forEach(walk);
+  })(data);
+  if(!n) throw new Error('no job number with CNC hours found');
+  return n;
+}
+
+(async function init(){
+  try{ if(monday){ const c=await monday.get('context'); if(c&&c.data&&c.data.boardId) BOARD=c.data.boardId; } }catch(e){}
+  const s=await load('settings'); if(s) S={...clone(DEFAULTS),...s,steps:{...DEFAULTS.steps,...(s.steps||{})},hours:{...DEFAULTS.hours,...(s.hours||{})}};
+  EST=(await load('estimates'))||{};
+  if(window.__TEST_ITEMS){ ITEMS=window.__TEST_ITEMS.map(norm); document.getElementById('loaded').textContent=ITEMS.length+' jobs (test data)'; render(); return; }
+  if(!monday){ document.getElementById('main').innerHTML='<div class="err">Open this inside monday.com as a board view on ASI Production WIP.</div>'; return; }
+  refresh();
+})();
+</script>
+</body>
+</html>
