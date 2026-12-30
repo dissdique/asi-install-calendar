@@ -81,6 +81,15 @@
   .ev .h.l { left: 0; } .ev .h.r { right: 0; }
   .ev.dragging { opacity: .8; outline: 2px solid var(--text); cursor: grabbing; }
   .ev.dark-text { color: #222; }
+  .ev.hot, .li.hot { outline: 3px solid #e2001a; outline-offset: -3px; }
+  .ev.hot { font-weight: 700; padding-left: 5px; box-shadow: 0 0 0 1px #fff, 0 2px 5px rgba(226,0,26,.45); }
+  .ev.ship.hot .who { display: none; }   /* leave the room for the job name; the label is in the tooltip */
+  .hotb { flex: none; display: inline-block; background: #e2001a; color: #fff; font-weight: 700; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 3px; white-space: nowrap; }
+  #hotStrip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 12px; max-height: 96px; overflow: auto; }
+  #hotStrip:empty { display: none; }
+  #hotStrip .hs { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #e2001a; border-radius: 6px; padding: 3px 8px 3px 4px; cursor: pointer; max-width: 340px; }
+  #hotStrip .hs .n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hotStrip .hs small { color: var(--muted); white-space: nowrap; }
   .ev.ship { cursor: pointer; }
   .ev.ship .who { font-weight: 500; opacity: .9; }
 
@@ -215,6 +224,8 @@
   #printView .j .shp { flex: none; font-weight: 700; font-size: .75em; border: 1px solid #000; border-radius: .2em; padding: 0 .2em;
     margin-right: .25em; align-self: center; line-height: 1.2; }
 
+  #printView .j.hot { outline: .14em solid #e2001a; outline-offset: -.07em; font-weight: 700; }
+  #printView .j .hotb { font-size: .75em; padding: .1em .3em; margin-right: .2em; align-self: center; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #printView .lg { display: flex; flex-wrap: wrap; gap: .2em .9em; font-size: .85em; margin-top: .3em; }
   #printView .lg span { display: inline-flex; align-items: center; gap: .3em; }
   #printView .lg i { width: .9em; height: .9em; border-radius: .15em; display: inline-block; background: var(--rc);
@@ -244,6 +255,7 @@
     </select>
     <label class="chk"><input type="checkbox" id="weekends"> Weekends</label>
     <label class="chk" title="Ship / delivery jobs from WIP, shown on their Target Completion date"><input type="checkbox" id="shipChk"> 🚚 Ship jobs</label>
+    <label class="chk" title="Only show jobs marked in the Hot column on WIP"><input type="checkbox" id="hotChk"> 🔥 Hot only <span id="hotN"></span></label>
     <select id="dept" title="Only show jobs with open work for this department (job or subitems)"><option value="">All departments</option></select>
     <input type="text" id="filter" placeholder="Filter job / installer…" style="width:170px">
     <div class="spacer"></div>
@@ -262,6 +274,7 @@
     <button class="primary" id="addBtn">+ Add install</button>
   </div>
   <div class="legend" id="legend"></div>
+  <div id="hotStrip"></div>
   <div class="printTitle" id="printTitle"></div>
   <div id="cal"></div>
 
@@ -337,7 +350,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b27";
+const BUILD = "b28";
 let CAN_EDIT = false;
 // Read-only: schedulers schedule in Outlook; a background sync copies the region calendars onto the board.
 const READ_ONLY = true;
@@ -350,6 +363,7 @@ const CONFIG = {
   productionBoardId: 9204266183,   // used when the view's own board can't be read
   installBoardId: 1854451025,      // Installation Workorder board
   regionColumnId: "status_14",
+  hotColumnId: "color_mmahhh1b",             // Hot (high priority, set from the Monday PM meeting)
   targetStartColumnId: "date2",              // Target Completion
   targetEndColumnId: "date_mm7hbpfn",        // Target Completion End
   installersColumnId: "multiple_person_mm7hm0e9", // Installers
@@ -462,6 +476,7 @@ const S = {
   view: (() => { try { return localStorage.getItem("asiCalView") || ""; } catch (e) { return ""; } })(),   // "" = automatic
   regionColors: new Map(),   // Region label -> hex, from the Region column settings
   itemsLoaded: false,
+  hotOnly: false,
   showShip: (() => { try { return localStorage.getItem("asiCalShip") !== "0"; } catch (e) { return true; } })(),
   usersLoaded: false
 };
@@ -731,6 +746,7 @@ async function loadItems(target = S.items) {
   loadRegionColors().catch(() => {});
   const fields = `id name column_values(ids: ["${CONFIG.regionColumnId}"]) { ... on StatusValue { index label label_style { color } } }
     teams: column_values(types: [status]) { text column { title } }
+    hot: column_values(ids: ["${CONFIG.hotColumnId}"]) { text }
     ship: column_values(ids: ["${CONFIG.shipInstallColumnId}", "${CONFIG.targetStartColumnId}", "${CONFIG.targetEndColumnId}"]) { id text }
     subitems { teams: column_values(types: [status]) { text column { title } } }`;
   let data = await Backend.api(`query($b:[ID!]){ boards(ids:$b){ items_page(limit:500){ cursor items{ ${fields} } } } }`, { b: [String(S.boardId)] });
@@ -740,6 +756,7 @@ async function loadItems(target = S.items) {
     target.set(String(it.id), { id: String(it.id), name: it.name,
       region: cv && cv.label ? cv.label : "", color: cv && cv.label_style ? cv.label_style.color : "#9aa0b4",
       depts: deptWork(it.teams || [], (it.subitems || []).map(si => si.teams || [])),
+      hot: ((it.hot && it.hot[0] && it.hot[0].text) || "").trim(),
       ...shipInfo(it.ship || []) });
   });
   take(page.items);
@@ -748,6 +765,31 @@ async function loadItems(target = S.items) {
     page = data.next_items_page;
     take(page.items);
   }
+}
+
+/* Hot marks change in the meeting, so they are re-read on every poll (only the marked jobs come back) */
+async function loadHot() {
+  if (MODE === "mock") return;
+  const data = await Backend.api(`query($b:[ID!]){ boards(ids:$b){ items_page(limit:500, query_params:{rules:[{column_id:"${CONFIG.hotColumnId}", compare_value:[], operator:is_not_empty}]}){ items{ id column_values(ids:["${CONFIG.hotColumnId}"]){ text } } } } }`, { b: [String(S.boardId)] });
+  const m = new Map(data.boards[0].items_page.items.map(it => [String(it.id), ((it.column_values[0] || {}).text || "").trim()]));
+  for (const it of S.items.values()) it.hot = m.get(it.id) || "";
+}
+const hotOf = e => (S.items.get(String(e.itemId)) || {}).hot || "";
+const hotText = l => "HOT" + (/^hot\s*-\s*/i.test(l) ? " · " + l.replace(/^hot\s*-\s*/i, "") : "");   // "HOT - Fab" -> "HOT · Fab"
+const hotBadge = l => l ? `<span class="hotb">${esc(hotText(l))}</span>` : "";
+/* Hot jobs with no bar in the weeks on screen, so none of them go unseen */
+function renderHotStrip(shown, first, last) {
+  const hot = [...S.items.values()].filter(it => it.hot);
+  $("hotN").textContent = S.itemsLoaded || MODE === "mock" ? `(${hot.length})` : "";
+  const on = new Set(shown.filter(e => e.end >= first && e.start <= last).map(e => String(e.itemId)));
+  const all = S.entries.concat(shipEntries(true));
+  const q = S.filter.toLowerCase();
+  const miss = hot.filter(it => !on.has(it.id) && !(S.dept && !(it.depts && it.depts.has(S.dept))) && (!q || it.name.toLowerCase().includes(q)));
+  $("hotStrip").innerHTML = !miss.length ? "" : `<b>Hot, not on the calendar below:</b>` + miss.map(it => {
+    const mine = all.filter(e => String(e.itemId) === it.id).sort((a, b) => a.start < b.start ? -1 : 1);
+    const e = mine.find(x => x.end >= todayKey()) || mine[mine.length - 1];
+    return `<span class="hs" data-item="${it.id}" title="${esc(it.name)}">${hotBadge(it.hot)}<span class="n">${esc(it.name)}</span><small>${e ? (e.ship ? "ships " : "install ") + fmtShort(e.start) : "no date"}</small></span>`;
+  }).join("");
 }
 
 function shipInfo(cvs) {
@@ -833,7 +875,7 @@ async function loadMockItems(target = S.items) {
     const id = String(1000 + i);
     const depts = new Map(); CONFIG.departments.forEach(([t], k) => { if ((i + k) % 4 === 0) depts.set(t, [k % 2 ? "Distributed to Production" : "subitem: Working on it"]); });
     const shipLabel = ["Install Project", "Ship Project", "Delivery by Emily", "", "Client Pick Up", "Install Project"][i % 6];
-    target.set(id, { id, name: `26-${4100 + i * 7} ${clients[i % clients.length]}`, region, color, depts,
+    target.set(id, { id, hot: { 2: "HOT - Fab", 5: "HOT - Laser", 9: "HOT - Whole Team", 13: "HOT - Fab + Laser", 30: "HOT - Fab" }[i] || "", name: `26-${4100 + i * 7} ${clients[i % clients.length]}`, region, color, depts,
       shipLabel, tc: addDays(todayKey(), (i % 20) - 4), tce: i % 7 === 0 ? addDays(todayKey(), (i % 20) - 2) : "" });
   }
   ["Troy Martin", "Patrick Moore", "Peter Clark", "David Allen", "Erasmo Perez", "Sean Hall"].forEach((n, i) =>
@@ -853,6 +895,7 @@ function visibleDays(weekStart) {
 function entryMatches(e) {
   const item = S.items.get(String(e.itemId));
   if (S.dept && !(item && item.depts && item.depts.has(S.dept))) return false;
+  if (S.hotOnly && !(item && item.hot)) return false;
   if (!S.filter) return true;
   const q = S.filter.toLowerCase();
   const name = (item ? item.name : e.jobName || "").toLowerCase();
@@ -864,7 +907,7 @@ function render() {
   if (S.mode === "install") {
     $("cal").innerHTML = `<div class="placeholder"><h3>Install board</h3>
       <p>The install calendar for the Installation Workorder board (${CONFIG.installBoardId}) comes after the production calendar is working.</p></div>`;
-    $("legend").innerHTML = "";
+    $("legend").innerHTML = ""; $("hotStrip").innerHTML = "";
     return;
   }
   document.querySelectorAll("#viewSeg button").forEach(b => b.classList.toggle("on", b.dataset.view === currentView()));
@@ -885,6 +928,7 @@ function render() {
   let html = `<div class="dow" style="grid-template-columns:${tmpl}">${DOW.slice(0, cols).map(d => `<div>${d}</div>`).join("")}</div>`;
 
   const shown = allEntries().filter(entryMatches);
+  renderHotStrip(shown, S.anchor, S.weekends ? end : addDays(end, -2));
   for (let w = 0; w < S.weeks; w++) {
     const ws = addDays(S.anchor, w * 7);
     const days = visibleDays(ws);
@@ -905,12 +949,15 @@ function render() {
       segs.push({ e, c0: days.indexOf(vis[0]), c1: days.indexOf(vis[vis.length - 1]),
         contL: e.start < vis[0], contR: e.end > vis[vis.length - 1] });
     }
-    segs.sort((x, y) => x.c0 - y.c0 || (y.c1 - y.c0) - (x.c1 - x.c0) || (x.e.start < y.e.start ? -1 : 1));
-    const laneEnds = [];
+    // hot jobs claim the top rows first; everything else fills in around them
+    segs.sort((x, y) => !!hotOf(y.e) - !!hotOf(x.e) || x.c0 - y.c0 || (y.c1 - y.c0) - (x.c1 - x.c0) || (x.e.start < y.e.start ? -1 : 1));
+    const laneEnds = [];   // one entry per row: which day columns are taken
     for (const s of segs) {
-      let lane = laneEnds.findIndex(endCol => endCol < s.c0);
-      if (lane < 0) { lane = laneEnds.length; laneEnds.push(-1); }
-      laneEnds[lane] = s.c1; s.lane = lane;
+      const free = used => { for (let c = s.c0; c <= s.c1; c++) if (used[c]) return false; return true; };
+      let lane = laneEnds.findIndex(free);
+      if (lane < 0) { lane = laneEnds.length; laneEnds.push([]); }
+      for (let c = s.c0; c <= s.c1; c++) laneEnds[lane][c] = true;
+      s.lane = lane;
     }
     const bars = segs.map(s => {
       const item = S.items.get(String(s.e.itemId));
@@ -918,17 +965,18 @@ function render() {
       const color = er.color;
       const name = item ? item.name : (s.e.jobName || "Job not on board") ;
       const who = s.e.installers.map(id => (S.users.get(String(id)) || { ini: "?" }).ini).join(", ");
-      const tip = `${s.e.ship ? "🚚 SHIP / DELIVERY (Target Completion on WIP — change the date on the board)\n" : ""}${name}\n${er.name ? er.name + (er.fromCal ? " (from the " + (s.e.cal || "calendar") + " calendar — WIP Region not set)" : "") + "\n" : ""}${fmtShort(s.e.start)}${s.e.end !== s.e.start ? " – " + fmtShort(s.e.end) : ""}` +
+      const hot = hotOf(s.e);
+      const tip = `${hot ? "🔥 " + hotText(hot) + "\n" : ""}${s.e.ship ? "🚚 SHIP / DELIVERY (Target Completion on WIP — change the date on the board)\n" : ""}${name}\n${er.name ? er.name + (er.fromCal ? " (from the " + (s.e.cal || "calendar") + " calendar — WIP Region not set)" : "") + "\n" : ""}${fmtShort(s.e.start)}${s.e.end !== s.e.start ? " – " + fmtShort(s.e.end) : ""}` +
         `${who ? "\nInstallers: " + s.e.installers.map(id => (S.users.get(String(id)) || {}).name || "?").join(", ") : ""}` +
         `${s.e.notes ? "\n" + s.e.notes : ""}` +
         `${S.dept && item && item.depts && item.depts.get(S.dept) ? "\n" + deptLabel(S.dept) + ": " + item.depts.get(S.dept).join("; ") : ""}`;
-      if (s.e.ship) return `<div class="ev ship ${textOn(CONFIG.shipColor)} ${s.contL ? "contL" : ""} ${s.contR ? "contR" : ""}" data-id="${s.e.id}"
+      if (s.e.ship) return `<div class="ev ship ${hot ? "hot" : ""} ${textOn(CONFIG.shipColor)} ${s.contL ? "contL" : ""} ${s.contR ? "contR" : ""}" data-id="${s.e.id}"
         style="grid-column:${s.c0 + 1} / ${s.c1 + 2}; grid-row:${s.lane + 1}; background:${CONFIG.shipColor}" title="${esc(tip)}">
-        <span class="sh">🚚</span><span class="t">${esc(name)}</span><span class="who">· ${esc(s.e.notes)}</span></div>`;
-      return `<div class="ev ${textOn(color)} ${s.contL ? "contL" : ""} ${s.contR ? "contR" : ""}" data-id="${s.e.id}"
+        ${hotBadge(hot)}<span class="sh">🚚</span><span class="t">${esc(name)}</span><span class="who">· ${esc(s.e.notes)}</span></div>`;
+      return `<div class="ev ${hot ? "hot" : ""} ${textOn(color)} ${s.contL ? "contL" : ""} ${s.contR ? "contR" : ""}" data-id="${s.e.id}"
         style="grid-column:${s.c0 + 1} / ${s.c1 + 2}; grid-row:${s.lane + 1}; background:${color}" title="${esc(tip)}">
         ${s.contL ? "" : '<span class="h l" data-h="l"></span>'}
-        <span class="t">${esc(name)}</span>${who ? `<span class="who">· ${esc(who)}</span>` : ""}
+        ${hotBadge(hot)}<span class="t">${esc(name)}</span>${who ? `<span class="who">· ${esc(who)}</span>` : ""}
         ${s.contR ? "" : '<span class="h r" data-h="r"></span>'}
       </div>`;
     }).join("");
@@ -951,6 +999,7 @@ function renderList() {
   const end = addDays(S.anchor, S.weeks * 7 - 1);
   $("title").textContent = `${fmtShort(start)} – ${fmtShort(end)}`;
   const shown = allEntries().filter(e => e.end >= start && e.start <= end && entryMatches(e));
+  renderHotStrip(shown, start, S.weekends ? end : addDays(end, -2));
   let html = "";
   for (let k = start; k <= end; k = addDays(k, 1)) {
     const wd = fromKey(k).getDay();
@@ -962,10 +1011,11 @@ function renderList() {
       const who = e.installers.map(id => (S.users.get(String(id)) || { ini: "?" }).ini).join(" ");
       const span = e.start !== e.end ? `day ${diffDays(e.start, k) + 1} of ${diffDays(e.start, e.end) + 1}` : "";
       const sub = [e.ship ? "🚚 " + (e.notes || "Ship") : er.name || "", span, !e.ship && e.notes ? e.notes : ""].filter(Boolean).join(" · ");
-      return { nm, html: `<div class="li" data-id="${e.id}" style="--rc:${color}">
-        <div class="li-m"><div class="li-n">${esc(nm)}</div>${sub ? `<div class="li-s">${esc(sub)}</div>` : ""}</div>
+      const hot = hotOf(e);
+      return { nm, hot: !!hot, html: `<div class="li${hot ? " hot" : ""}" data-id="${e.id}" style="--rc:${color}">
+        <div class="li-m"><div class="li-n">${hotBadge(hot)} ${esc(nm)}</div>${sub ? `<div class="li-s">${esc(sub)}</div>` : ""}</div>
         ${who ? `<div class="li-w">${esc(who)}</div>` : ""}</div>` };
-    }).sort((a, b) => a.nm.localeCompare(b.nm)).map(j => j.html).join("");
+    }).sort((a, b) => b.hot - a.hot || a.nm.localeCompare(b.nm)).map(j => j.html).join("");
     const d = fromKey(k);
     const label = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
     html += `<div class="ld${k === today ? " today" : ""}"><div class="ld-h" data-date="${k}"><span>${label}${k === today ? " · Today" : ""}</span>
@@ -1729,8 +1779,9 @@ function buildPrint(start, end, useFilter) {
         const lgName = er.name || "";
         if (col && lgName) regionsUsed.set(lgName, col);
         const shipTag = e.ship ? `<span class="shp">SHIP</span>` : "";
-        return { nm, html: `<div class="j${col ? " c" : ""}${e.ship ? " s" : ""}" ${col ? `style="--rc:${col}"` : ""} title="${esc(nm)}">${shipTag}${jn ? `<span class="jn">${esc(jn)}</span>` : ""}<span class="n">${esc(rest)}</span>${who ? `<span class="w">${esc(who)}</span>` : ""}${span ? `<span class="sp">${span}</span>` : ""}</div>` };
-      }).sort((a, b) => a.nm.localeCompare(b.nm)).map(j => j.html).join("");
+        const hot = hotOf(e);
+        return { nm, hot: !!hot, html: `<div class="j${hot ? " hot" : ""}${col ? " c" : ""}${e.ship ? " s" : ""}" ${col ? `style="--rc:${col}"` : ""} title="${esc(nm)}">${hotBadge(hot)}${shipTag}${jn ? `<span class="jn">${esc(jn)}</span>` : ""}<span class="n">${esc(rest)}</span>${who ? `<span class="w">${esc(who)}</span>` : ""}${span ? `<span class="sp">${span}</span>` : ""}</div>` };
+      }).sort((a, b) => b.hot - a.hot || a.nm.localeCompare(b.nm)).map(j => j.html).join("");
       const d = fromKey(k);
       const lbl = (d.getDate() === 1 || k === start) ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : d.getDate();
       return `<td class="${k < today ? "oth" : ""}"><div class="dn">${lbl}</div>${jobs}</td>`;
@@ -1739,7 +1790,7 @@ function buildPrint(start, end, useFilter) {
   const title = `${fmtShort(start)} – ${fromKey(end).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}`;
   const pv = $("printView");
   pv.className = $("prShort").checked ? "one" : "";
-  pv.innerHTML = `<div class="pv-h"><span>ASI Production Install Calendar${S.dept ? " · " + esc(deptLabel(S.dept)) + " jobs" : ""} · ${title}</span><small>Printed ${new Date().toLocaleString()}</small></div>
+  pv.innerHTML = `<div class="pv-h"><span>ASI Production Install Calendar${S.dept ? " · " + esc(deptLabel(S.dept)) + " jobs" : ""}${useFilter && S.hotOnly ? " · Hot jobs only" : ""} · ${title}</span><small>Printed ${new Date().toLocaleString()}</small></div>
     <table><thead><tr>${DOW.slice(0, cols).map(d => `<th>${d}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table>
     ${regionsUsed.size ? `<div class="lg">${[...regionsUsed.entries()].sort().map(([r, c]) => `<span><i style="--rc:${c}"></i>${esc(r)}</span>`).join("")}</div>` : ""}`;
   // Letter page, 0.3in margins, in CSS px
@@ -1791,6 +1842,8 @@ $("span").onchange = async () => { S.weeks = Number($("span").value); render(); 
 $("weekends").onchange = () => { S.weekends = $("weekends").checked; render(); };
 $("shipChk").checked = S.showShip;
 $("shipChk").onchange = () => { S.showShip = $("shipChk").checked; try { localStorage.setItem("asiCalShip", S.showShip ? "1" : "0"); } catch (e) {} render(); };
+$("hotChk").onchange = () => { S.hotOnly = $("hotChk").checked; render(); };
+$("hotStrip").addEventListener("click", ev => { const h = ev.target.closest(".hs"); if (h) openWithIndicator(h, h.dataset.item, S.boardId); });
 $("dept").onchange = () => { S.dept = $("dept").value; try { localStorage.setItem("asiCalDept", S.dept); } catch (e) {} render(); };
 $("filter").oninput = () => { S.filter = $("filter").value.trim(); render(); };
 $("printBtn").onclick = () => { $("printWrap").classList.add("open"); printPreviewInfo(); };
@@ -1826,7 +1879,7 @@ async function refresh(withItems) {
       await loadItems(fresh);
       S.items = fresh;
       fillDeptSelect();
-    }
+    } else await loadHot().catch(err => console.warn("Hot marks not refreshed:", err.message));   // keep the last known marks
     await loadEntries(true);
     if (!drag && !$("dlgWrap").classList.contains("open")) render();
     setStatus(`Updated ${timeNow()}`);
