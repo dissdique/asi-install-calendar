@@ -1780,7 +1780,7 @@ function buildPrint(start, end, useFilter) {
         if (col && lgName) regionsUsed.set(lgName, col);
         const shipTag = e.ship ? `<span class="shp">SHIP</span>` : "";
         const hot = hotOf(e);
-        return { nm, hot: !!hot, html: `<div class="j${hot ? " hot" : ""}${col ? " c" : ""}${e.ship ? " s" : ""}" ${col ? `style="--rc:${col}"` : ""} title="${esc(nm)}">${hotBadge(hot)}${shipTag}${jn ? `<span class="jn">${esc(jn)}</span>` : ""}<span class="n">${esc(rest)}</span>${who ? `<span class="w">${esc(who)}</span>` : ""}${span ? `<span class="sp">${span}</span>` : ""}</div>` };
+        return { nm, hot: !!hot, html: `<div class="j${hot ? " hot" : ""}${col ? " c" : ""}${e.ship ? " s" : ""}" ${col ? `style="--rc:${col}"` : ""} title="${esc(nm)}">${hotBadge(hot.replace(/fab \+ laser/i, "F+L").replace(/whole team/i, "All"))}${shipTag}${jn ? `<span class="jn">${esc(jn)}</span>` : ""}<span class="n">${esc(rest)}</span>${who ? `<span class="w">${esc(who)}</span>` : ""}${span ? `<span class="sp">${span}</span>` : ""}</div>` };
       }).sort((a, b) => b.hot - a.hot || a.nm.localeCompare(b.nm)).map(j => j.html).join("");
       const d = fromKey(k);
       const lbl = (d.getDate() === 1 || k === start) ? d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) : d.getDate();
