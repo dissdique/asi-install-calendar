@@ -20,6 +20,8 @@ tap 'Add widget'; shot 3-pin; tap 'Add( to home screen| automatically)?'; sleep 
 adb shell uiautomator dump /sdcard/u.xml; adb pull /sdcard/u.xml shots/home.xml
 tap '.*10001 Sample Bank.*'; shot 6-preview-production; tap 'Install'; shot 7-preview-install
 adb shell input keyevent BACK; sleep 2; shot 8-back
-adb shell cmd uimode night yes; sleep 5; shot 5-widget-dark
+tap 'List ▾'; shot 9a-widget-week; tap 'Week ▾'; shot 9b-widget-month
+adb shell am start -W -n com.dissdique.asiinstalls/.MainActivity; sleep 3; tap 'Week'; shot 9c-app-week; tap 'Month'; shot 9d-app-month; tap '4'; shot 9e-day-tapped
+adb shell input keyevent HOME; sleep 2; adb shell cmd uimode night yes; sleep 5; shot 5-widget-dark
 adb logcat -d -s AndroidRuntime:E > shots/crashes.txt; cat shots/crashes.txt
 ! grep -q 'com.dissdique.asiinstalls' shots/crashes.txt

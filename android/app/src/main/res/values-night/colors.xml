@@ -1,4 +1,5 @@
 <resources>
     <color name="bg">#1B1D24</color><color name="text">#F0F1F5</color><color name="muted">#A9AFC0</color>
     <color name="day">#2A2D37</color><color name="accent">#7DB8FF</color>
+    <color name="line">#3A3E4B</color>
 </resources>

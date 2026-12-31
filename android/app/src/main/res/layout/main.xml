@@ -21,16 +21,35 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/m_tools" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
         android:paddingStart="12dp" android:paddingEnd="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:background="@color/day">
+            <TextView android:id="@+id/m_v0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+                android:text="List" android:textSize="15sp" android:textStyle="bold" />
+            <TextView android:id="@+id/m_v1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+                android:text="Week" android:textSize="15sp" android:textStyle="bold" />
+            <TextView android:id="@+id/m_v2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+                android:text="Month" android:textSize="15sp" android:textStyle="bold" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/m_nav" android:layout_width="match_parent" android:layout_height="48dp">
+            <TextView android:id="@+id/m_prev" android:layout_width="56dp" android:layout_height="match_parent" android:gravity="center" android:text="‹"
+                android:contentDescription="Earlier" android:textSize="28sp" android:textColor="@color/accent" />
+            <TextView android:id="@+id/m_range" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+                android:textSize="16sp" android:textStyle="bold" android:textColor="@color/text" />
+            <TextView android:id="@+id/m_next" android:layout_width="56dp" android:layout_height="match_parent" android:gravity="center" android:text="›"
+                android:contentDescription="Later" android:textSize="28sp" android:textColor="@color/accent" />
+        </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
             <CheckBox android:id="@+id/m_ship" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="🚚 Ship jobs" android:textColor="@color/text" />
             <CheckBox android:id="@+id/m_hot" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="🔥 Hot only" android:textColor="@color/text" />
         </LinearLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
-            <Button android:id="@+id/m_pin" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Add widget" />
-            <Button android:id="@+id/m_cal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Full calendar" />
-        </LinearLayout>
     </LinearLayout>
     <ListView android:id="@+id/m_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" />
-    <TextView android:id="@+id/m_signout" android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center"
-        android:text="Remove token" android:textColor="@color/accent" />
+    <FrameLayout android:id="@+id/m_month" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" />
+    <LinearLayout android:id="@+id/m_low" android:layout_width="match_parent" android:layout_height="48dp">
+        <TextView android:id="@+id/m_pin" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+            android:text="Add widget" android:textSize="14sp" android:textColor="@color/accent" />
+        <TextView android:id="@+id/m_cal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+            android:text="Full calendar" android:textSize="14sp" android:textColor="@color/accent" />
+        <TextView android:id="@+id/m_signout" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:gravity="center"
+            android:text="Remove token" android:textSize="14sp" android:textColor="@color/accent" />
+    </LinearLayout>
 </LinearLayout>

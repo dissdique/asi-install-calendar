@@ -1,0 +1,2 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/g_dow" android:layout_width="0dp" android:layout_weight="1"
+    android:layout_height="wrap_content" android:padding="3dp" android:gravity="center" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/text" />

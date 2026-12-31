@@ -9,11 +9,20 @@
             <TextView android:id="@+id/w_status" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textSize="11sp" android:textColor="@color/muted" android:maxLines="1" android:ellipsize="end" />
         </LinearLayout>
-        <TextView android:id="@+id/w_refresh" android:layout_width="48dp" android:layout_height="match_parent" android:gravity="center"
+        <TextView android:id="@+id/w_prev" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center"
+            android:text="‹" android:contentDescription="Earlier" android:textSize="26sp" android:textColor="@color/accent" />
+        <TextView android:id="@+id/w_next" android:layout_width="36dp" android:layout_height="match_parent" android:gravity="center"
+            android:text="›" android:contentDescription="Later" android:textSize="26sp" android:textColor="@color/accent" />
+        <TextView android:id="@+id/w_view" android:layout_width="68dp" android:layout_height="match_parent" android:gravity="center"
+            android:text="List ▾" android:contentDescription="Change view" android:textSize="14sp" android:textColor="@color/accent" />
+        <TextView android:id="@+id/w_refresh" android:layout_width="44dp" android:layout_height="match_parent" android:gravity="center"
             android:text="⟳" android:contentDescription="Refresh" android:textSize="22sp" android:textColor="@color/accent" />
     </LinearLayout>
+    <FrameLayout android:id="@+id/w_month" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone" />
+    <FrameLayout android:id="@+id/w_listbox" android:layout_width="match_parent" android:layout_height="match_parent">
     <ListView android:id="@+id/w_list" android:layout_width="match_parent" android:layout_height="match_parent"
         android:divider="@null" android:dividerHeight="0dp" />
     <TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
         android:padding="16dp" android:textSize="14sp" android:textColor="@color/muted" android:text="Tap to set up" />
+    </FrameLayout>
 </LinearLayout>

@@ -14,6 +14,7 @@ import java.security.KeyStore
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -193,10 +194,31 @@ fun JSONArray.list(): List<JSONObject> = (0 until length()).map { getJSONObject(
 object Rows {
     private val D = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)
     private val SHORT = DateTimeFormatter.ofPattern("MMM d", Locale.US)
-    fun of(c: Context, today: LocalDate = LocalDate.now()): List<Row> {
+    /** Jobs that have dates, after the Ship jobs / Hot only filters. */
+    fun shown(c: Context): List<Entry> {
         val p = Store.prefs(c); val showShip = p.getBoolean("ship", true); val hotOnly = p.getBoolean("hotOnly", false)
+        return Store.load(c).filter { it.start != null && it.end != null && (showShip || !it.ship) && (!hotOnly || it.hot) }
+    }
+    val order: Comparator<Entry> = compareByDescending<Entry> { it.hot }.thenBy { it.ship }.thenBy { it.name }
+    fun on(list: List<Entry>, d: LocalDate) = list.filter { it.start!! <= d && it.end!! >= d }.sortedWith(order)
+    /** Mon-Fri, plus the weekend when a job starts or ends on one. */
+    fun weekend(list: List<Entry>, from: LocalDate, to: LocalDate) =
+        list.any { e -> listOf(e.start!!, e.end!!).any { it in from..to && it.dayOfWeek.value > 5 } }
+
+    /** One week, days stacked top to bottom, every job listed on each day it runs. */
+    fun week(c: Context, monday: LocalDate, today: LocalDate = LocalDate.now()): List<Row> {
+        val all = shown(c); val rows = ArrayList<Row>()
+        for (i in 0L until (if (weekend(all, monday, monday.plusDays(6))) 7L else 5L)) {
+            val d = monday.plusDays(i); val jobs = on(all, d)
+            rows += Row.Day((if (d == today) "Today · " else "") + d.format(D) + if (jobs.isEmpty()) " · nothing scheduled" else "")
+            jobs.forEach { e -> val n = ChronoUnit.DAYS.between(e.start, e.end) + 1
+                rows += job(e, if (n > 1) "day ${ChronoUnit.DAYS.between(e.start, d) + 1} of $n" else "") }
+        }
+        return rows
+    }
+    fun of(c: Context, today: LocalDate = LocalDate.now()): List<Row> {
         val all = Store.load(c); val last = today.plusDays(DAYS - 1)
-        val near = all.filter { it.start != null && it.end != null && it.end >= today && it.start <= last && (showShip || !it.ship) && (!hotOnly || it.hot) }
+        val near = shown(c).filter { it.end!! >= today && it.start!! <= last }
         val rows = ArrayList<Row>()
         val on = near.map { it.itemId }.toSet()
         val far = all.filter { it.hot && it.itemId !in on }.groupBy { it.itemId }.values.map { g ->
@@ -208,7 +230,7 @@ object Rows {
         }
         near.groupBy { maxOf(it.start!!, today) }.toSortedMap().forEach { (d, list) ->
             rows += Row.Day((if (d == today) "Today · " else if (d == today.plusDays(1)) "Tomorrow · " else "") + d.format(D))
-            list.sortedWith(compareByDescending<Entry> { it.hot }.thenBy { it.ship }.thenBy { it.name }).forEach { e ->
+            list.sortedWith(order).forEach { e ->
                 rows += job(e, if (e.end!! > d) "thru " + e.end.format(D) else "") }
         }
         return rows

@@ -1,0 +1,3 @@
+<TextView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/g_chip" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:layout_marginTop="1dp" android:includeFontPadding="false" android:paddingStart="2dp"
+    android:paddingTop="1dp" android:paddingBottom="1dp" android:textSize="10sp" android:maxLines="1" />

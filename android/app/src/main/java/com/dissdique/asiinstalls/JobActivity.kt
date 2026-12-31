@@ -48,8 +48,8 @@ object JobDetails {
     fun build(wip: JSONObject?, wo: List<JSONObject>, no: String): Details {
         val v = wip?.let { vals(it) } ?: emptyList()
         val job = wip?.let { w ->
-            val facts = listOf("Target Completion", "Target Completion End", "Target Fab Date", "Ship/Install", "Scheduled?", "Monday Meeting Report")
-                .mapNotNull { t -> v.firstOrNull { it.first == t }?.let { t to if (it.third == "date") date(it.second) else it.second } }
+            val facts = listOf("Target Completion", "Target Completion End", "Target Fab Date", "Ship/Install", "Scheduled?", "Project Manager", "Monday Meeting Report", "Important Info: Date all text here!!")
+                .mapNotNull { t -> v.firstOrNull { it.first == t }?.let { t.substringBefore(":") to if (it.third == "date") date(it.second) else it.second } }
             Block(w.getString("id"), w.getString("name"), "", facts, w.kids().map { k ->
                 k.getString("name") to vals(k).filter { it.first in TEAMS }.joinToString(" · ") { "${it.first}: ${it.second}" }.ifEmpty { "No team status" } })
         }
