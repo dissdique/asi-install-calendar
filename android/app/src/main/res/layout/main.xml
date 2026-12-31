@@ -1,0 +1,36 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="56dp" android:gravity="center_vertical" android:paddingStart="16dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="ASI Installs"
+                android:textSize="20sp" android:textStyle="bold" android:textColor="@color/text" />
+            <TextView android:id="@+id/m_status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textSize="12sp" android:textColor="@color/muted" android:maxLines="2" />
+        </LinearLayout>
+        <TextView android:id="@+id/m_refresh" android:layout_width="56dp" android:layout_height="56dp" android:gravity="center"
+            android:text="⟳" android:contentDescription="Refresh" android:textSize="24sp" android:textColor="@color/accent" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/m_setup" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="16dp" android:visibility="gone">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/text" android:textSize="14sp"
+            android:text="Enter your own monday API token, once on this phone. In monday on a computer: profile picture, Developers, My access tokens, Copy. It is stored encrypted on this phone and only sent to monday." />
+        <EditText android:id="@+id/m_token" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="monday API token"
+            android:inputType="textPassword" android:importantForAutofill="no" android:textColor="@color/text" android:textColorHint="@color/muted" />
+        <Button android:id="@+id/m_save" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Connect" />
+        <Button android:id="@+id/m_sample" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Try with sample jobs" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/m_tools" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <CheckBox android:id="@+id/m_ship" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="🚚 Ship jobs" android:textColor="@color/text" />
+            <CheckBox android:id="@+id/m_hot" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="🔥 Hot only" android:textColor="@color/text" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/m_pin" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Add widget" />
+            <Button android:id="@+id/m_cal" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Full calendar" />
+        </LinearLayout>
+    </LinearLayout>
+    <ListView android:id="@+id/m_list" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:divider="@null" />
+    <TextView android:id="@+id/m_signout" android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center"
+        android:text="Remove token" android:textColor="@color/accent" />
+</LinearLayout>

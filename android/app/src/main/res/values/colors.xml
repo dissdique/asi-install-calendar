@@ -1,0 +1,4 @@
+<resources>
+    <color name="bg">#FFFFFF</color><color name="text">#1F2430</color><color name="muted">#5C6275</color>
+    <color name="day">#EEF1F6</color><color name="accent">#0060B9</color>
+</resources>
