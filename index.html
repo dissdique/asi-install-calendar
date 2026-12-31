@@ -350,7 +350,7 @@
    Install entries are kept in the app's own monday storage (account-wide),
    so this view never writes to the WIP board.
    ========================================================================= */
-const BUILD = "b29";
+const BUILD = "b30";
 let CAN_EDIT = false;
 // Read-only: schedulers schedule in Outlook; a background sync copies the region calendars onto the board.
 const READ_ONLY = true;
@@ -375,6 +375,8 @@ const CONFIG = {
     ["Intac", "Intac"], ["Vinyl Graphics", "Vinyl"], ["Flat Bed", "Flat Bed"], ["Paper Inserts", "Paper Inserts"],
     ["LED/ Lighting Assembly", "LED / Lighting"], ["Assembly", "Assembly"]
   ],
+  // Column titles that count toward a department above (Templates is now two columns on WIP)
+  deptAliases: { "Cardboard Template": "Template Cardboard or Paper", "Paper Template": "Template Cardboard or Paper" },
   shipInstallColumnId: "dropdown9",           // Ship/Install
   installLabel: "install project",            // anything else (or blank) = ship/delivery job, dated by Target Completion
   shipHideLabels: ["shipped", "done"],        // already gone out: leave off the calendar
@@ -830,7 +832,7 @@ function deptWork(teams, subs) {
   const skip = new Set(CONFIG.notActionable);
   const out = new Map();
   const add = (cvs, sub) => cvs.forEach(c => {
-    const t = c.column && c.column.title, v = (c.text || "").trim();
+    const ct = c.column && c.column.title, t = CONFIG.deptAliases[ct] || ct, v = (c.text || "").trim();
     if (!titles.has(t) || skip.has(v.toLowerCase())) return;
     if (!out.has(t)) out.set(t, []);
     out.get(t).push(sub ? "subitem: " + v : v);
