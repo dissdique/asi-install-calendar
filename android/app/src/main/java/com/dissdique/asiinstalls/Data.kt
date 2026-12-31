@@ -118,7 +118,6 @@ object Monday {
             con.instanceFollowRedirects = false
             con.setRequestProperty("Content-Type", "application/json")
             con.setRequestProperty("Authorization", token)
-            con.setRequestProperty("API-Version", "2025-10")
             con.outputStream.use { it.write(JSONObject().put("query", query).toString().toByteArray()) }
             val code = con.responseCode
             if (code == 401 || code == 403) throw ApiError("monday didn't accept the token")
