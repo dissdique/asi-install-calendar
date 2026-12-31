@@ -1,0 +1,26 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:fitsSystemWindows="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16dp" android:paddingTop="8dp">
+        <View android:id="@+id/j_bar" android:layout_width="6dp" android:layout_height="match_parent" android:layout_marginEnd="12dp" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/j_name" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="18sp" android:textStyle="bold" android:textColor="@color/text" />
+            <TextView android:id="@+id/j_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textSize="14sp" android:textColor="@color/muted" />
+        </LinearLayout>
+        <TextView android:id="@+id/j_close" android:layout_width="52dp" android:layout_height="48dp" android:gravity="center" android:text="✕"
+            android:contentDescription="Close" android:textSize="18sp" android:textColor="@color/muted" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="8dp" android:background="@color/day">
+        <TextView android:id="@+id/j_prod" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center"
+            android:text="Production" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:id="@+id/j_inst" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:gravity="center"
+            android:text="Install" android:textSize="15sp" android:textStyle="bold" />
+    </LinearLayout>
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:id="@+id/j_body" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+            android:padding="16dp" />
+    </ScrollView>
+    <Button android:id="@+id/j_open" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp" android:text="Open job in monday" />
+</LinearLayout>

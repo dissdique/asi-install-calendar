@@ -23,6 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
 const val CALENDAR_URL = "https://dissdique.github.io/asi-install-calendar/"
 const val WIP_BOARD = "9204266183"
 const val INSTALL_BOARD = "18444022933"
+const val WO_BOARD = "1854451025"
 const val DAYS = 14L
 
 /** One install or ship job. start is null for a hot job that has no date. Same rules as the web calendar (index.html). */
@@ -31,7 +32,7 @@ data class Entry(val itemId: String, val name: String, val start: LocalDate?, va
 
 sealed class Row {
     data class Day(val text: String) : Row()
-    data class Job(val itemId: String, val name: String, val sub: String, val color: Int) : Row()
+    data class Job(val itemId: String, val name: String, val sub: String, val color: Int, val raw: String) : Row()
 }
 
 class ApiError(msg: String) : Exception(msg)
@@ -111,7 +112,7 @@ object Monday {
     private const val WIP_F = "id name column_values(ids:[\"$REGION\",\"$HOT\",\"$SHIP\",\"$TC\",\"$TCE\"]){ id text ... on StatusValue { label_style { color } } }"
     private const val INST_F = "id name column_values(ids:[\"$S_JOB\",\"$S_DATES\",\"$S_WHO\",\"$S_REGION\"]){ id text ... on BoardRelationValue { linked_item_ids } ... on TimelineValue { from to } }"
 
-    private fun api(token: String, query: String): JSONObject {
+    internal fun api(token: String, query: String): JSONObject {
         val con = URL("https://api.monday.com/v2").openConnection() as HttpURLConnection
         try {
             con.requestMethod = "POST"; con.connectTimeout = 20000; con.readTimeout = 45000; con.doOutput = true
@@ -148,7 +149,7 @@ object Monday {
 
     fun fetch(token: String) = build(board(token, WIP_BOARD, WIP_F), board(token, INSTALL_BOARD, INST_F), regionColors(token))
 
-    private fun JSONObject.str(k: String) = if (isNull(k)) "" else optString(k).trim()
+    internal fun JSONObject.str(k: String) = if (isNull(k)) "" else optString(k).trim()
 
     fun build(wip: List<JSONObject>, installs: List<JSONObject>, colors: Map<String, String>): List<Entry> {
         class J(val name: String, val region: String, val color: String, val hot: Boolean)
@@ -214,7 +215,7 @@ object Rows {
     }
     private fun job(e: Entry, extra: String) = Row.Job(e.itemId, (if (e.hot) "🔥 " else "") + (if (e.ship) "🚚 " else "") + e.name,
         listOf(e.region, extra, e.who).filter { it.isNotEmpty() }.joinToString(" · "),
-        try { Color.parseColor(e.color) } catch (x: Exception) { Color.parseColor("#9aa0b4") })
+        try { Color.parseColor(e.color) } catch (x: Exception) { Color.parseColor("#9aa0b4") }, e.name)
 }
 
 /** Made-up jobs in monday's own response format, so sample mode exercises the same code as live data. */

@@ -3,6 +3,7 @@ package com.dissdique.asiinstalls
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
@@ -41,7 +42,7 @@ class MainActivity : Activity() {
         val p = Store.prefs(this)
         findViewById<ListView>(R.id.m_list).apply {
             adapter = this@MainActivity.adapter
-            setOnItemClickListener { _, _, i, _ -> (rows.getOrNull(i) as? Row.Job)?.let { OpenActivity.open(this@MainActivity, it.itemId) } }
+            setOnItemClickListener { _, _, i, _ -> (rows.getOrNull(i) as? Row.Job)?.let { startActivity(Intent(this@MainActivity, JobActivity::class.java).putExtra("item", it.itemId).putExtra("name", it.raw)) } }
         }
         fun check(id: Int, key: String, def: Boolean) = findViewById<CheckBox>(id).apply {
             isChecked = p.getBoolean(key, def)

@@ -40,7 +40,8 @@ class InstallWidget : AppWidgetProvider() {
                 v.setRemoteAdapter(R.id.w_list, Intent(c, RowsService::class.java).setData(Uri.parse("asi://widget/$id")))
                 v.setEmptyView(R.id.w_list, R.id.w_empty)
                 val mut = PendingIntent.FLAG_UPDATE_CURRENT or if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
-                v.setPendingIntentTemplate(R.id.w_list, PendingIntent.getActivity(c, 4, Intent(c, OpenActivity::class.java), mut))
+                v.setPendingIntentTemplate(R.id.w_list, PendingIntent.getActivity(c, 5,
+                    Intent(c, JobActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK), mut))
                 m.updateAppWidget(id, v)
             }
             m.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
@@ -63,20 +64,20 @@ class RowsService : RemoteViewsService() {
             is Row.Job -> RemoteViews(packageName, R.layout.row_job).apply {
                 setTextViewText(R.id.r_name, r.name); setTextViewText(R.id.r_sub, r.sub)
                 setInt(R.id.r_bar, "setBackgroundColor", r.color)
-                setOnClickFillInIntent(R.id.r_root, Intent().putExtra("item", r.itemId))
+                setOnClickFillInIntent(R.id.r_root, Intent().putExtra("item", r.itemId).putExtra("name", r.raw))
             }
             else -> RemoteViews(packageName, R.layout.row_day).apply { setTextViewText(R.id.r_day, (r as? Row.Day)?.text ?: "") }
         }
     }
 }
 
-/** Opens the job in monday, or the full calendar when there is no job. */
+/** Opens an item in monday, or the full calendar when there is no item. */
 class OpenActivity : Activity() {
     override fun onCreate(b: Bundle?) { super.onCreate(b); open(this, intent.getStringExtra("item")); finish() }
     companion object {
-        fun open(a: Activity, item: String?) {
+        fun open(a: Activity, item: String?, board: String = WIP_BOARD) {
             val url = if (!item.isNullOrEmpty() && item.length > 5 && item.all { it.isDigit() })
-                "https://asisignage-gang.monday.com/boards/$WIP_BOARD/pulses/$item" else CALENDAR_URL
+                "https://asisignage-gang.monday.com/boards/$board/pulses/$item" else CALENDAR_URL
             try { a.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e: Exception) { }
         }
     }

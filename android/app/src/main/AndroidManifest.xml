@@ -13,6 +13,8 @@
         </activity>
         <activity android:name=".OpenActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay"
             android:taskAffinity="" android:excludeFromRecents="true" />
+        <activity android:name=".JobActivity" android:exported="false" android:taskAffinity="com.dissdique.asiinstalls.job"
+            android:excludeFromRecents="true" />
         <receiver android:name=".InstallWidget" android:exported="true" android:label="ASI Installs">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/install_widget" />

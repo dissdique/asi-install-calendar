@@ -18,6 +18,8 @@ adb logcat -c; adb shell am start -W -n com.dissdique.asiinstalls/.MainActivity;
 tap 'Try with sample jobs'; shot 2-app
 tap 'Add widget'; shot 3-pin; tap 'Add( to home screen| automatically)?'; sleep 2; adb shell input keyevent HOME; sleep 6; shot 4-widget
 adb shell uiautomator dump /sdcard/u.xml; adb pull /sdcard/u.xml shots/home.xml
+tap '.*10001 Sample Bank.*'; shot 6-preview-production; tap 'Install'; shot 7-preview-install
+adb shell input keyevent BACK; sleep 2; shot 8-back
 adb shell cmd uimode night yes; sleep 5; shot 5-widget-dark
 adb logcat -d -s AndroidRuntime:E > shots/crashes.txt; cat shots/crashes.txt
 ! grep -q 'com.dissdique.asiinstalls' shots/crashes.txt
