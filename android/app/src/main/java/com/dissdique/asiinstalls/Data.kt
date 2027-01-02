@@ -26,6 +26,8 @@ const val WIP_BOARD = "9204266183"
 const val INSTALL_BOARD = "18444022933"
 const val WO_BOARD = "1854451025"
 const val DAYS = 14L
+/** Put in front by the calendar sync: scheduled in Outlook but on neither monday board, so only a placeholder. */
+const val SKULL = "☠️"
 
 /** One install or ship job. start is null for a hot job that has no date. Same rules as the web calendar (index.html). */
 data class Entry(val itemId: String, val name: String, val start: LocalDate?, val end: LocalDate?,
@@ -263,5 +265,7 @@ object Sample {
             .put(cv("timerange_mma1kw36", "$from - $to").put("from", from).put("to", to))
             .put(cv("multiple_person_mma15gj2", who)).put(cv("text_mma1waty", region)))
     fun installs() = listOf(i(91, 1, d(1), d(3), "Pat Sample, Lee Test", "Baton Rouge"), i(92, 2, d(-1), d(1), "Sam Sample", "NOLA"),
-        i(93, 3, d(4), d(4), "", "Lafayette"))
+        i(93, 3, d(4), d(4), "", "Lafayette"), placeholder(94, "$SKULL 10008 Sample Church - Plaques", d(0), "Texas"), placeholder(95, "$SKULL Sample Ballpark Graphics", d(2), "NOLA"))
+    private fun placeholder(id: Int, name: String, on: String, region: String) = i(id, 0, on, on, "", region).put("name", name)
+        .apply { getJSONArray("column_values").getJSONObject(0).put("linked_item_ids", JSONArray()) }
 }

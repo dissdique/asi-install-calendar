@@ -113,7 +113,7 @@ class JobActivity : Activity() {
     private fun load() {
         details = null; error = null; show()
         thread {
-            try { details = if (Store.sample(this)) JobDetails.sample(name) else JobDetails.load(Store.token(this) ?: throw ApiError("Enter your monday token in the app"), item, name) }
+            try { details = if (Store.sample(this)) (if (item.isEmpty()) JobDetails.build(null, emptyList(), JobDetails.jobNumber(name)) else JobDetails.sample(name)) else JobDetails.load(Store.token(this) ?: throw ApiError("Enter your monday token in the app"), item, name) }
             catch (e: Exception) { error = (e as? ApiError)?.message ?: "Can't reach monday" }
             runOnUiThread { if (!isDestroyed) show() }
         }
@@ -159,7 +159,7 @@ class JobActivity : Activity() {
                 w.facts.forEach { fact(it.first, it.second) }; kids("TRIPS / SUBITEMS", w.kids)
                 add("Open work order in monday", color = R.color.accent, bold = true) { openItem(w.id, WO_BOARD) }
             }
-            d.job == null -> add("This isn't linked to a job on ASI Production WIP.", top = 10)
+            d.job == null -> add(if (name.startsWith(SKULL)) "$SKULL Placeholder only. It's on the schedule but not on ASI Production WIP or the Install board." else "This isn't linked to a job on ASI Production WIP.", top = 10)
             else -> {
                 d.job.facts.forEach { fact(it.first, it.second) }
                 head("TEAMS"); if (d.teams.isEmpty()) add("No team statuses set") else d.teams.forEach { fact(it.first, it.second) }

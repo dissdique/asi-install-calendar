@@ -22,6 +22,7 @@ tap '.*10001 Sample Bank.*'; shot 6-preview-production; tap 'Install'; shot 7-pr
 adb shell input keyevent BACK; sleep 2; shot 8-back
 tap 'List ▾'; shot 9a-widget-week; tap 'Week ▾'; shot 9b-widget-month
 adb shell am start -W -n com.dissdique.asiinstalls/.MainActivity; sleep 3; tap 'Week'; shot 9c-app-week; tap 'Month'; shot 9d-app-month; tap '4'; shot 9e-day-tapped
+tap 'List'; tap '.*10008 Sample Church.*'; shot 9f-placeholder; tap 'Production'; shot 9g-placeholder-production; adb shell input keyevent BACK
 adb shell input keyevent HOME; sleep 2; adb shell cmd uimode night yes; sleep 5; shot 5-widget-dark
 adb logcat -d -s AndroidRuntime:E > shots/crashes.txt; cat shots/crashes.txt
 ! grep -q 'com.dissdique.asiinstalls' shots/crashes.txt

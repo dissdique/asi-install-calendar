@@ -106,10 +106,10 @@ export function plan(events, rows, wip, win) {
     const nums = jobNumbers(ev.title), noneKey = ev.uid + CFG.noJob;
     const items = [...new Set(nums.map(n => wip.byNum.get(n)).filter(Boolean))];
     if (!items.length) {
-      // Scheduled, but no job on WIP: still show it. The skull means it is on neither board (WIP or Installation Workorder): a placeholder, not live. Without a job number it needs installer initials, so notes stay off.
+      // Scheduled, but no job on WIP: still show it. The skull means it is on neither board (WIP or Installation Workorder): a placeholder, not live. Jobs without a number show too.
       // Finished jobs leave WIP too, so nothing new is flagged once the install date has passed.
       const row = byKey.get(noneKey), crew = initials(ev.title);
-      if ((!nums.length && !crew.length) || (!row && ev.end < win.today)) { skipped.push(ev.uid); continue; }
+      if (!ev.title.trim() || (!row && ev.end < win.today)) { skipped.push(ev.uid); continue; }
       if (seen.has(noneKey)) continue; seen.add(noneKey);
       const title = ev.title.replace(/\s*-?\s*\([A-Za-z\s,&\/]*\)?\s*$/, m => initials(m.replace(/\)?\s*$/, ")")).length ? "" : m).trim() || ev.title;
       const want = { name: (nums.some(n => wip.onInstall && wip.onInstall.has(n)) ? "" : CFG.noJobLabel) + title, itemId: "", start: ev.start, end: ev.end, installers: crew.map(c => CFG.installers[c]),
@@ -185,7 +185,7 @@ async function main() {
   const p = plan(events, rows, wip, win);
   log(`window ${win.start} → ${win.end}: ${events.length} events, ${rows.length} board rows → +${p.creates.length} ~${p.updates.length} −${p.deletes.length}`);
   // the repository is public, so its run logs are too: log counts only, never job names
-  if (p.skipped.length) log(`${p.skipped.length} events skipped (past and not on WIP, or not an install)`);
+  if (p.skipped.length) log(`${p.skipped.length} events skipped (already past and not on WIP, or no title)`);
   if (p.deletes.length > CFG.maxDeletes) { log(`STOP: ${p.deletes.length} deletions is more than the ${CFG.maxDeletes} limit — check the calendars. Deletions skipped.`); p.deletes = []; }
   log(`${p.creates.concat(p.updates).filter(v => !v.itemId).length} added or changed rows have no WIP job (${p.creates.concat(p.updates).filter(v => v.name.startsWith(CFG.noJobLabel)).length} placeholders, on neither board)`);
   if (DRY) { log("dry run — no changes"); return; }

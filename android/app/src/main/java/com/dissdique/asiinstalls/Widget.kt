@@ -61,7 +61,7 @@ object MonthGrid {
                 val jobs = Rows.on(all, d); val fit = if (jobs.size > max) max - 1 else max
                 for (e in jobs.take(fit)) cell.addView(R.id.g_cell, RemoteViews(pk, R.layout.month_chip).apply {
                     val col = try { Color.parseColor(e.color) } catch (x: Exception) { Color.parseColor("#9aa0b4") }
-                    setTextViewText(R.id.g_chip, (if (e.hot) "🔥" else "") + JobDetails.jobNumber(e.name).ifEmpty { e.name })
+                    setTextViewText(R.id.g_chip, (if (e.hot) "🔥" else "") + (if (e.name.startsWith(SKULL) && JobDetails.jobNumber(e.name).isNotEmpty()) SKULL else "") + JobDetails.jobNumber(e.name).ifEmpty { e.name })
                     setInt(R.id.g_chip, "setBackgroundColor", col)
                     setTextColor(R.id.g_chip, if (Color.luminance(col) > 0.3f) Color.BLACK else Color.WHITE)
                 })
