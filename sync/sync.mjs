@@ -6,7 +6,7 @@
 // Run locally: MONDAY_TOKEN=... ICS_URLS='{...}' node sync/sync.mjs [--dry]
 
 const CFG = {
-  board: "18444022933", wip: "9204266183", wipRegion: "status_14",
+  board: "18444022933", wip: "9204266183", install: "1854451025", wipRegion: "status_14",
   cols: { job: "board_relation_mma1z975", dates: "timerange_mma1kw36", installers: "multiple_person_mma15gj2",
           notes: "text_mma1911a", source: "text_mma1v71b", cal: "text_mma1cjrg", calRegion: "text_mma1waty" },
   calendars: { "alabama": "Alabama", "baton rouge": "Baton Rouge", "houma etc": "Houma", "lafayette": "Lafayette",
@@ -14,7 +14,7 @@ const CFG = {
     "texas": "Texas", "west louisiana": "West Louisiana", "ship jobs": "__SHIP__", "made out install": "" },
   installers: { RC: "25055756", TM: "26461649", DA: "42217309", SH: "25120569", PM: "103309522", PC: "50363323",
     JV: "118602157", JC: "98295836", EP: "103473570" },
-  weeksBack: 1, weeksAhead: 26, maxDeletes: 25, src: "ol:"
+  weeksBack: 1, weeksAhead: 26, maxDeletes: 25, src: "ol:", noJob: "#none", noJobLabel: "☠️ "
 };
 const DRY = process.argv.includes("--dry");
 const log = (...a) => console.log(...a);
@@ -96,14 +96,27 @@ async function pages(board, fields) {
 }
 
 /* ---------- the mirror ---------- */
+const sameRow = (row, want) => row.start === want.start && row.end === want.end && row.notes.trim() === want.notes.trim() && row.cal === want.cal &&
+  row.installers.slice().sort().join() === want.installers.slice().sort().join() && row.itemId === want.itemId && row.name === want.name;
 export function plan(events, rows, wip, win) {
   const byKey = new Map(), unlinked = [];
   for (const r of rows) { const k = r.source.startsWith(CFG.src) ? r.source.slice(CFG.src.length) : ""; if (k && !byKey.has(k)) byKey.set(k, r); else unlinked.push(r); }
   const creates = [], updates = [], deletes = [], skipped = [], seen = new Set();
   for (const ev of events) {
-    const nums = jobNumbers(ev.title); if (!nums.length) continue;
+    const nums = jobNumbers(ev.title), noneKey = ev.uid + CFG.noJob;
     const items = [...new Set(nums.map(n => wip.byNum.get(n)).filter(Boolean))];
-    if (!items.length) { skipped.push(`${ev.start} ${ev.title} (job # not on WIP)`); continue; }
+    if (!items.length) {
+      // Scheduled, but no job on WIP: still show it. The skull means it is on neither board (WIP or Installation Workorder): a placeholder, not live. Without a job number it needs installer initials, so notes stay off.
+      // Finished jobs leave WIP too, so nothing new is flagged once the install date has passed.
+      const row = byKey.get(noneKey), crew = initials(ev.title);
+      if ((!nums.length && !crew.length) || (!row && ev.end < win.today)) { skipped.push(ev.uid); continue; }
+      if (seen.has(noneKey)) continue; seen.add(noneKey);
+      const title = ev.title.replace(/\s*-?\s*\([A-Za-z\s,&\/]*\)?\s*$/, m => initials(m.replace(/\)?\s*$/, ")")).length ? "" : m).trim() || ev.title;
+      const want = { name: (nums.some(n => wip.onInstall && wip.onInstall.has(n)) ? "" : CFG.noJobLabel) + title, itemId: "", start: ev.start, end: ev.end, installers: crew.map(c => CFG.installers[c]),
+        notes: ev.title, source: CFG.src + noneKey, cal: ev.cal, calRegion: CFG.calendars[calKey(ev.cal)] || "" };
+      if (!row) creates.push(want); else if (!sameRow(row, want)) updates.push({ id: row.id, ...want });
+      continue;
+    }
     for (const itemId of items) {
       const k = ev.uid + "#" + itemId; if (seen.has(k)) continue; seen.add(k);
       const want = { name: wip.byId.get(itemId).name, itemId, start: ev.start, end: ev.end,
@@ -111,11 +124,11 @@ export function plan(events, rows, wip, win) {
         calRegion: CFG.calendars[calKey(ev.cal)] || "" };
       const row = byKey.get(k);
       if (row) {
-        const same = row.start === want.start && row.end === want.end && row.notes.trim() === want.notes.trim() && row.cal === want.cal &&
-          row.installers.slice().sort().join() === want.installers.slice().sort().join() && row.itemId === itemId && row.name === want.name;
-        if (!same) updates.push({ id: row.id, ...want });
+        if (!sameRow(row, want)) updates.push({ id: row.id, ...want });
         continue;
       }
+      const flagged = byKey.get(noneKey);          // the job is on WIP now: turn its flagged row into the real one
+      if (flagged && !seen.has(noneKey)) { seen.add(noneKey); updates.push({ id: flagged.id, ...want }); continue; }
       const ai = unlinked.findIndex(r => r.itemId === itemId && r.start <= ev.end && r.end >= ev.start && (!r.cal || calKey(r.cal) === calKey(ev.cal)));
       if (ai >= 0) { updates.push({ id: unlinked[ai].id, ...want }); unlinked.splice(ai, 1); }
       else creates.push(want);
@@ -129,7 +142,7 @@ export function plan(events, rows, wip, win) {
 
 function colsFor(v) {
   const c = CFG.cols;
-  return { [c.job]: { item_ids: [Number(v.itemId)] }, [c.dates]: { from: v.start, to: v.end },
+  return { [c.job]: { item_ids: v.itemId ? [Number(v.itemId)] : [] }, [c.dates]: { from: v.start, to: v.end },
     [c.installers]: { personsAndTeams: v.installers.map(id => ({ id: Number(id), kind: "person" })) },
     [c.notes]: v.notes.slice(0, 2000), [c.source]: v.source, [c.cal]: v.cal, [c.calRegion]: v.calRegion };
 }
@@ -138,7 +151,7 @@ async function main() {
   if (!process.env.MONDAY_TOKEN || !process.env.ICS_URLS) throw new Error("Set the MONDAY_TOKEN and ICS_URLS secrets.");
   const urls = JSON.parse(process.env.ICS_URLS);
   const today = chicagoToday(), wd = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7;
-  const ws = addDays(today, -wd - 7 * CFG.weeksBack), win = { start: ws, end: addDays(ws, 7 * (CFG.weeksBack + CFG.weeksAhead) + 6) };
+  const ws = addDays(today, -wd - 7 * CFG.weeksBack), win = { today, start: ws, end: addDays(ws, 7 * (CFG.weeksBack + CFG.weeksAhead) + 6) };
 
   // 1. every calendar must download, or nothing changes (a failed download must not look like "all events deleted")
   const events = [];
@@ -160,6 +173,7 @@ async function main() {
     (it.name.match(/\d{5}/g) || []).forEach((n, i) => { const rk = i === 0 && it.name.trim().startsWith(n) ? 0 : i === 0 ? 1 : 2;
       if (!rank.has(n) || rk < rank.get(n)) { rank.set(n, rk); wip.byNum.set(n, String(it.id)); } });
   }
+  wip.onInstall = new Set((await pages(CFG.install, "id name")).flatMap(it => it.name.match(/\d{5}/g) || []));
   const c = CFG.cols;
   const raw = await pages(CFG.board, `id name column_values(ids:["${Object.values(c).join('","')}"]){ id text ... on BoardRelationValue { linked_item_ids } ... on TimelineValue { from to } ... on PeopleValue { persons_and_teams { id kind } } }`);
   const rows = raw.map(it => { const cv = Object.fromEntries(it.column_values.map(x => [x.id, x])); const d = cv[c.dates] || {};
@@ -171,8 +185,9 @@ async function main() {
   const p = plan(events, rows, wip, win);
   log(`window ${win.start} → ${win.end}: ${events.length} events, ${rows.length} board rows → +${p.creates.length} ~${p.updates.length} −${p.deletes.length}`);
   // the repository is public, so its run logs are too: log counts only, never job names
-  if (p.skipped.length) log(`${p.skipped.length} events skipped (job # not on WIP)`);
+  if (p.skipped.length) log(`${p.skipped.length} events skipped (past and not on WIP, or not an install)`);
   if (p.deletes.length > CFG.maxDeletes) { log(`STOP: ${p.deletes.length} deletions is more than the ${CFG.maxDeletes} limit — check the calendars. Deletions skipped.`); p.deletes = []; }
+  log(`${p.creates.concat(p.updates).filter(v => !v.itemId).length} added or changed rows have no WIP job (${p.creates.concat(p.updates).filter(v => v.name.startsWith(CFG.noJobLabel)).length} placeholders, on neither board)`);
   if (DRY) { log("dry run — no changes"); return; }
 
   for (let i = 0; i < p.creates.length; i += 20) {

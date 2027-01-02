@@ -3,6 +3,7 @@ on:
   schedule:
     - cron: "*/15 11-23 * * 1-5"   # every 15 min, 5am-6pm Central (UTC times), Mon-Fri
     - cron: "*/15 0 * * 2-6"       # 6-7pm Central
+  push: { branches: [main], paths: ["sync/**"] }   # a change to the sync runs right away
   workflow_dispatch: {}            # "Run workflow" button for an immediate sync
 concurrency: { group: calendar-sync, cancel-in-progress: false }
 jobs:
